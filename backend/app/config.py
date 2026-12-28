@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     kavach_tts_model: str = "gemini-omni-1.2-flash"
 
     # Asymmetric calibration thresholds (tuned on dev split)
-    kavach_t_suspicious: float = 0.30
-    kavach_t_scam: float = 0.65
+    kavach_t_suspicious: float = 0.25
+    kavach_t_scam: float = 0.60
 
     backend_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

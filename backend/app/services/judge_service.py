@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from google import genai
 from google.genai import types
@@ -184,17 +185,40 @@ CITATION & OUTPUT RULES:
         else genai.Client(api_key=settings.gemini_api_key)
     )
 
-    try:
-        res = await client.aio.models.generate_content(
-            model=settings.kavach_fast_judge_model,
-            contents=payload,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                response_mime_type="application/json",
-                response_schema=JudgeResult,
-                temperature=0.0,
+    last_exc: Exception | None = None
+    res = None
+    for attempt in range(1, 4):
+        try:
+            res = await client.aio.models.generate_content(
+                model=settings.kavach_fast_judge_model,
+                contents=payload,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    response_mime_type="application/json",
+                    response_json_schema=JudgeResult.model_json_schema(),
+                    temperature=0.0,
+                ),
+            )
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 3:
+                await asyncio.sleep(attempt * 2)
+
+    if res is None:
+        _ = last_exc
+        return (
+            _deterministic_fallback_judge(
+                read_res,
+                check_res,
+                rag_ctx,
+                t_suspicious=t_suspicious,
+                t_scam=t_scam,
             ),
+            False,
         )
+
+    try:
         raw_judge = JudgeResult.model_validate_json(res.text)
 
         # Enforce calibrated thresholds + Step 2 asymmetric floor

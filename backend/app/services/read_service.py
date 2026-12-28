@@ -336,7 +336,7 @@ async def run_read_step(
             config=types.GenerateContentConfig(
                 system_instruction=HARDENED_READ_SYSTEM_PROMPT,
                 response_mime_type="application/json",
-                response_schema=ReadResult,
+                response_json_schema=ReadResult.model_json_schema(),
                 temperature=0.0,
             ),
         )
