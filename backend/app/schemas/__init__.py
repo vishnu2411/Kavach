@@ -1,0 +1,1 @@
+"""Strict Pydantic schemas package."""
