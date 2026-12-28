@@ -40,17 +40,25 @@ _UPI_RECEIVE_TRAP_RE = re.compile(
 )
 
 _WRONG_UPI_RETURN_RE = re.compile(
-    r"(accidentally|mistakenly|by\s+mistake|galti\s+se).*(sent|transferred|credited).*(send\s+back|return|refund|bhej)",
+    r"(accidentally|mistakenly|by\s+mistake|galti\s+se|mistake\s+ga).*(sent|transferred|credited|pampanu).*(send\s+back|return|refund|bhej|cheyyandi)|"
+    r"ತಪ್ಪಾಗಿ.*ವಾಪಸ್|"
+    r"गलती\s+से.*वापस",
     re.IGNORECASE,
 )
 
 _ADVANCE_FEE_RE = re.compile(
-    r"processing\s+fee|registration\s+fee|gas\s+fee|tax\s+clearance|security\s+deposit|"
-    r"prepaid\s+task|vip\s+task|guaranteed\s+return|double\s+your\s+money|"
-    r"won\s+(a\s+)?lottery|kbc\s+winner|lucky\s+winner|claim\s+(your\s+)?prize|"
-    r"like\s+youtube|part\s*time\s+job.*daily|instant\s+loan.*zero\s+cibil|"
+    r"processing\s+(fee|charges?)|registration\s+(fee|charges?)|shipping\s+(fee|charges?)|"
+    r"failed\s+delivery\s+fee|document\s+verification\s+(fee|charges?)|pay\s+(rs\.?|₹)\s*[\d,]+\s*for\s+document\s+verification|"
+    r"customs\s+(tax|duty|fee|clearance)|gas\s+fee|tax\s+clearance|security\s+deposit|"
+    r"prepaid\s+task|vip\s+task|guaranteed\s+(return|profit)|risk-?free\s+trading|"
+    r"double[ds]?\s+(your\s+money|accounts?)|(forex|ai)\s+trading\s+bot|\d{2,3}%\s+(gains?|returns?)|"
+    r"invest\s+(rs\.?|₹)\s*[\d,]+\s+in\s+(usdt|xrp|btc|eth|crypto|bitcoin)|"
+    r"western\s+union.*(emergency|hospital|legal)|"
+    r"won\s+(a\s+)?lottery|jeeta\s+hai|kbc\s+winner|lucky\s+winner|claim\s+(your\s+)?prize|"
+    r"pm\s+relief\s+fund|like\s+youtube|part\s*time\s+job.*daily|instant\s+loan.*zero\s+cibil|"
+    r"need\s+(rs\.?|₹)\s*[\d,\.]+\s*(lakh|k|thousand)?\s*for\s+(my\s+)?(flight|visa|ticket|emergency|hospital)|"
     r"लॉटरी|इनाम|पार्ट\s+टाइम\s+जॉब|घर\s+बैठे|प्रोसेसिंग\s+फीस|প্রসেসিং\s+ফি|"
-    r"లాటరీ|బహుమతి|పార్ట్\s+టైమ్\s+జాబ్",
+    r"లాటరీ|బహుమతి|పార్ట్\s+టైమ్\s+జాబ్|லாட்டரி|கட்டணம்\s+செலுத்தவும்",
     re.IGNORECASE,
 )
 
@@ -70,14 +78,17 @@ _SIM_SWAP_RE = re.compile(
 # --- Group 4: Institutional Claim + Personal Mobile ---
 _INSTITUTIONAL_THREAT_TERMS = (
     "bank", "sbi", "hdfc", "icici", "axis", "indusind", "rbi", "electricity", "power",
-    "discom", "police", "cbi", "ncb", "ed", "customs", "trai", "income tax", "parivahan",
-    "rto", "customer care", "courier", "fedex", "dhl", "credit card", "kyc",
+    "current bill", "current cut", "discom", "police", "cbi", "ncb", "ed", "customs",
+    "trai", "income tax", "parivahan", "rto", "customer care", "courier", "fedex", "dhl",
+    "credit card", "kyc", "cyber cell", "cyber crime",
     "बैंक", "बिजली", "पुलिस", "బ్యాంక్", "విద్యుత్", "కరెంట్", "పోలీస్",
+    "மின் கட்டணம்", "மின் இணைப்பு", "വൈദ്യുതി", "ബാങ്ക്", "ವಿದ್ಯುತ್", "ಬ್ಯಾಂಕ್",
 )
 
 # --- Group 5: Authority Impersonation & Coercion ---
 _AUTHORITY_AGENCY_RE = re.compile(
-    r"\b(cbi|ncb|ed|sebi|trai|rbi\s+cybercrime|crime\s+branch|supreme\s+court|cyber\s+cell|narcotics|enforcement\s+directorate|customs)\b|"
+    r"\b(cbi|ncb|ed|sebi|trai|rbi\s+cybercrime|crime\s+branch|supreme\s+court|law\s+enforcement|"
+    r"investigation\s+officer|cyber\s+cell|cyber\s+crime(\s+department)?|narcotics|enforcement\s+directorate|customs|prime\s+minister'?s\s+office)\b|"
     r"पुलिस|सीबीआई|పోలీస్|సిబిఐ",
     re.IGNORECASE,
 )
@@ -85,14 +96,21 @@ _AUTHORITY_AGENCY_RE = re.compile(
 _COERCION_RE = re.compile(
     r"digital\s+arrest|digital\s+custody|non-?bailable\s+warrant|arrest\s+warrant|"
     r"do\s+not\s+disconnect|escrow\s+account|rbi\s+safe\s+account|money\s+laundering|"
-    r"(aadhaar|pan).*(parcel|drugs|passport|illegal)|"
-    r"(fedex|dhl|courier|parcel).*(drugs|illegal|seized|hold)|"
+    r"illegal\s+activit(y|ies)|criminal\s+complaint|digital\s+fraud\s+complaint|telecom\s+fraud(\s+case)?|"
+    r"\bfir\b.*(register|filed|against)|investigation\s+officer|"
+    r"(sim|number|aadhaar|pan|account|documents?)\s+(ka\s+)?misuse(\s+report)?|"
+    r"held\s+at\s+.*customs|parcel.*(drugs|illegal|seized|held\s+at)|"
+    r"(aadhaar|pan).*(parcel|drugs|passport|illegal|misuse)|"
+    r"(fedex|dhl|courier).*(drugs|illegal|seized|hold)|"
     r"डिजिटल\s+अरेस्ट|गिरफ्तारी\s+वारंट|డిజిటల్\s+అరెస్ట్|అరెస్ట్\s+వారెంట్",
     re.IGNORECASE,
 )
 
 _SEXTORTION_RE = re.compile(
-    r"(leak|send|upload)\s+(your\s+)?(video|photos|contacts)|intimate\s+video|sextortion",
+    r"(leak|send|upload|viral)\s+(your\s+)?(video|photos|contacts)|intimate\s+video|sextortion|"
+    r"recorded\s+your\s+screen|adult\s+website|video\s+will\s+be\s+sent\s+to\s+all\s+your\s+contacts|"
+    r"gande\s+(videos?|images?|photos?)|ash?leel|obscene\s+(video|photo|image)|"
+    r"record(ed)?\s+(your\s+)?(video|call).*(contacts|viral|family|pay)",
     re.IGNORECASE,
 )
 
@@ -112,13 +130,15 @@ _EXTREME_URGENCY_RE = re.compile(
 )
 
 _PUNITIVE_THREAT_RE = re.compile(
-    r"disconnect|arrest|block|suspend|freeze|deactivat|leak\s+contacts|seize|काट\s+दी|बंद\s+हो|బ్లాక్|కట్\s+చేయ",
+    r"disconnect|current\s+cut|arrest|block|suspend|freeze|deactivat|leak\s+contacts|seize|"
+    r"काट\s+दी|बंद\s+हो|బ్లాక్|కట్\s+చేయ|துண்டிக்கப்படும்|ബ്ലോക്ക്|ಬ್ಲಾಕ್",
     re.IGNORECASE,
 )
 
 # --- Group 7: Protective / Safe Counter-Signals ---
 _PROTECTIVE_RE = re.compile(
-    r"(do\s+not|never|don't)\s+share\s+(this\s+)?(otp|pin|cvv|password)|"
+    r"(do\s+not|never|don't)\s+share\s+(this\s+|it\s+)?(otp|pin|cvv|password)?(\s*with\s+anyone)?|"
+    r"guard\s+your\s+otp|strictly\s+confidential|"
     r"(bank|staff|rbi|representatives?)\s+(will\s+)?never\s+(ask|call)\s+(for\s+)?(otp|pin|cvv|password)|"
     r"if\s+not\s+requested\s+by\s+you[,\s]+(ignore|report)|"
     r"auto-?pay\s+is\s+(active|enabled)|"
@@ -127,9 +147,13 @@ _PROTECTIVE_RE = re.compile(
 )
 
 _OTP_SOLICIT_RE = re.compile(
-    r"(share|tell|read\s+out|enter|send|provide|confirm|batao|bhejo|cheppandi|बताएं|చెప్పండి)\s+(the\s+|your\s+|6-?digit\s+)?(otp|pin|cvv|mpin)|"
-    r"\b(otp|cvv|upi\s*pin|atm\s*pin)\b.*(to\s+stop|to\s+cancel|to\s+verify|to\s+complete\s+kyc|to\s+receive)",
+    r"(share|tell|read\s+out|send|provide|confirm|batao|bhejo|cheppandi|बताएं|చెప్పండి)\s+(the\s+|your\s+|6-?digit\s+)?(otp|code|pin|cvv|mpin)|"
+    r"\b(otp|cvv|upi\s*pin|atm\s*pin)\b.*(to\s+stop|to\s+cancel|to\s+receive)",
     re.IGNORECASE,
+)
+
+_PHISHING_DOMAIN_KEYWORDS = (
+    "kyc", "bank", "verify", "update", "reward", "redeem", "refund", "challan", "loan", "customs", "fastag",
 )
 
 
@@ -254,6 +278,22 @@ def run_check_rules(read_res: ReadResult) -> CheckResult:
             )
             continue
 
+        if any(kw in host for kw in _PHISHING_DOMAIN_KEYWORDS):
+            score += 40
+            tags.update({"phishing", "kyc", "bank"})
+            suspicious_domains.append(host)
+            flags.append(
+                CheckFlag(
+                    code="CREDENTIAL_PHISHING_DOMAIN",
+                    group="url_domain",
+                    title="Unverified KYC/bank/reward phishing domain",
+                    severity=RuleSeverity.CRITICAL,
+                    detail=f"Non-official domain '{host}' uses high-risk KYC/banking/reward lure keywords.",
+                    rbi_ref="RBI BE(A)WARE Part A (1) — Phishing Links",
+                )
+            )
+            continue
+
         if any(host.endswith(tld) for tld in SUSPICIOUS_TLDS):
             # Suspicious TLD is higher risk when paired with institutional/financial keywords
             mentions_fin = any(t in lowered for t in _INSTITUTIONAL_THREAT_TERMS)
@@ -366,9 +406,9 @@ def run_check_rules(read_res: ReadResult) -> CheckResult:
         )
 
     # OTP / PIN active solicitation (strictly distinguished from protective bank_otp alerts!)
-    if (
+    if not has_anti_scam_warning and (
         _OTP_SOLICIT_RE.search(combined)
-        or (RequestedAction.SHARE_OTP_OR_PIN in read_res.requested_actions and not has_anti_scam_warning)
+        or RequestedAction.SHARE_OTP_OR_PIN in read_res.requested_actions
     ):
         score += 40
         tags.update({"vishing", "otp_request"})

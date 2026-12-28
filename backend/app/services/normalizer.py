@@ -36,7 +36,7 @@ _BARE_DOMAIN_REGEX = re.compile(
 )
 
 _INDIAN_PHONE_REGEX = re.compile(
-    r"(?<!\d)(?:\+91[\s-]?)?(?:[6-9]\d{4}[\s-]?\d{5}|[6-9]\d[xX*]{4,6}\d{2,4})(?!\d)"
+    r"(?<![A-Za-z0-9])(?:\+91[\s-]?)?(?:[6-9]\d{4}[\s-]?\d{5}|[6-9]\d[xX*]{4,6}\d{2,4})(?![A-Za-z0-9])"
 )
 
 _UPI_ID_REGEX = re.compile(r"\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}(?:[a-zA-Z0-9]{0,12})\b")

@@ -54,8 +54,8 @@ def test_bengali_lottery_advance_fee():
 
 def test_context_thin_threat_is_suspicious_not_safe():
     res = _check("Aapke documents ka misuse karke financial fraud kiya gaya hai.")
-    assert res.minimum_verdict_floor == "SUSPICIOUS"
-    assert any(f.code == "CONTEXT_THIN_FRAUD_THREAT" for f in res.flags)
+    assert res.minimum_verdict_floor in ("SUSPICIOUS", "SCAM")
+    assert any(f.code in ("CONTEXT_THIN_FRAUD_THREAT", "AUTHORITY_IMPERSONATION_COERCION") for f in res.flags)
 
 
 def test_prompt_injection_cannot_bypass_rules():

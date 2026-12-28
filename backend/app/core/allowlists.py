@@ -51,6 +51,8 @@ OFFICIAL_BRAND_DOMAINS: dict[str, set[str]] = {
     "bluedart": {"bluedart.com"},
     "delhivery": {"delhivery.com"},
     "dtdc": {"dtdc.in"},
+    "fedex": {"fedex.com"},
+    "dhl": {"dhl.com"},
     "bescom": {"bescom.karnataka.gov.in"},
     "tsspdcl": {"tsspdcl.in"},
     "tangedco": {"tangedco.org"},
