@@ -7,7 +7,7 @@
 1. **Step 1 · Read (`google-genai` / `gemini-3.8-flash`)**: Processes screenshots, SMS text, payment links, or voice notes strictly in memory (`Part.from_bytes`), detects language, and extracts UPI IDs, phone numbers, URLs, amounts, claimed entities, and transaction references.
 2. **Step 2 · Check (Deterministic Rule Engine)**: Flags lookalike/typosquatted domains, shortened URLs, `.apk`/screen-share requests, UPI collect-to-receive traps, artificial urgency, personal mobile numbers impersonating banks/utilities/police, and OTP/PIN/CVV requests. Enforces an asymmetric risk floor (missed scams are treated as strictly worse than false alarms).
 3. **Step 3 · Judge (`google-antigravity` / `gemini-4-hydrogen`)**: Orchestrates tool calls against the curated **RBI BE(A)WARE Scam Pattern Library** (Parts A, B, and C + modern Indian archetypes), produces a structured verdict (`SCAM`, `SUSPICIOUS`, or `SAFE`), cites the matched RBI precaution, drafts a proactive safe response, and pre-fills a **1930 / `cybercrime.gov.in` (NCRP)** complaint.
-4. **Speak (`google-genai` / `gemini-3.8-flash-lite-tts`)**: Generates calm, clear spoken explanations in Telugu, Hindi, English, and other Indian languages directly in memory.
+4. **Speak (`google-genai` / `gemini-omni-1.2-flash`)**: Generates calm, clear spoken explanations in Telugu, Hindi, English, and other Indian languages directly in memory.
 
 ## Privacy by Design
 

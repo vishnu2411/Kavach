@@ -274,10 +274,11 @@ async def judge_with_antigravity(
         return draft.model_dump_json()
 
     @hooks.post_tool_call
-    async def emit_step_receipt(ctx, tool_name: str, tool_args: dict, tool_result: object) -> None:
+    async def emit_step_receipt(data) -> None:
         """Emit sanitized step receipts to SSE (zero PII logged)."""
         if on_step is None:
             return
+        tool_name = getattr(data, "name", "")
         if tool_name == "run_scam_rule_engine":
             await on_step("check", "Rule engine check complete")
         elif tool_name == "search_scam_patterns":
@@ -324,11 +325,12 @@ CRITICAL GUIDELINES:
 
     async with Agent(config) as agent:
         response = await agent.chat(prompt)
-        await response.resolve()
-        if response.structured_output is not None:
-            judged = _AgentJudgeOutput.model_validate(response.structured_output)
+        structured = await response.structured_output()
+        if structured is not None:
+            judged = _AgentJudgeOutput.model_validate(structured)
         else:
-            judged = _AgentJudgeOutput.model_validate_json(response.text)
+            raw_text = await response.text()
+            judged = _AgentJudgeOutput.model_validate_json(raw_text)
 
     rule_res: RuleEngineResult = state["rule_result"]  # type: ignore[assignment]
     final_verdict = _enforce_verdict_floor(judged.verdict, rule_res.minimum_verdict_floor)

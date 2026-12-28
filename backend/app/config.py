@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     kavach_reader_model: str = "gemini-3.8-flash"
     kavach_judge_model: str = "gemini-4-hydrogen"
-    kavach_tts_model: str = "gemini-3.8-flash-lite-tts"
+    kavach_tts_model: str = "gemini-omni-1.2-flash"
 
     backend_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
