@@ -1,0 +1,267 @@
+[
+  {
+    "id": "RBI-A01-PHISHING",
+    "name": "Bank / KYC / PAN Expiry Phishing Link",
+    "rbi_section": "RBI BE(A)WARE Part A (1) — Phishing Links",
+    "rbi_precaution": "Never click on unverified, shortened, or lookalike links received via SMS, WhatsApp, or email. Banks never threaten instant account suspension via third-party links.",
+    "rbi_proactive_action": "Do not click the link or enter credentials. Verify your KYC status only through your bank's official app or branch. Report the SMS/URL on cybercrime.gov.in and Chakshu (sancharsaathi.gov.in).",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Internet Banking / Phishing Related Fraud",
+    "severity": "CRITICAL",
+    "tags": ["phishing", "kyc", "bank", "lookalike_domain", "short_url"],
+    "indicators": [
+      "Claims bank account, YONO, PAN, or KYC will be blocked today",
+      "Contains shortened or misspelled bank domain",
+      "Asks to click link and verify OTP/PAN/login"
+    ],
+    "keywords": [
+      "kyc", "pan update", "account will be blocked", "yono", "sbi", "hdfc", "icici", "axis",
+      "केवाईसी", "खाता बंद", "ब्लॉक हो जाएगा", "ప్యాన్", "కేవైసీ", "ఖాతా బ్లాక్", "khata band", "account block"
+    ],
+    "safe_reply_en": "Do not reply or click the link. Block the sender and check your official bank app directly."
+  },
+  {
+    "id": "RBI-A02-VISHING",
+    "name": "Vishing / Fake Bank or Utility Officer Call",
+    "rbi_section": "RBI BE(A)WARE Part A (2) — Vishing Calls",
+    "rbi_precaution": "Banks, RBI, and utility providers never ask for your PIN, OTP, CVV, or password over phone calls, nor do they direct you to call a personal 10-digit mobile number.",
+    "rbi_proactive_action": "Do not call the mobile number listed in the message. Hang up immediately if someone pressures you for an OTP or urgent transfer.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Impersonation / Vishing Fraud",
+    "severity": "CRITICAL",
+    "tags": ["vishing", "personal_mobile", "otp_request", "impersonation"],
+    "indicators": [
+      "Asks to call a personal 10-digit mobile number posing as officer",
+      "Requests OTP, CVV, ATM PIN, or UPI PIN to 'cancel' or 'verify'",
+      "Creates artificial panic or countdown deadline"
+    ],
+    "keywords": [
+      "call officer", "share otp", "verify otp", "cvv", "atm pin", "upi pin",
+      "ओटीपी", "पिन बताएं", "कॉल करें", "ఓటీపీ", "పిన్ చెప్పండి", "కాల్ చేయండి", "otp cheppandi", "otp batao"
+    ],
+    "safe_reply_en": "Do not call back or share any OTP/PIN. Use only the official helpline printed on the back of your bank card."
+  },
+  {
+    "id": "RBI-A03-UPI-COLLECT",
+    "name": "UPI Collect-Request / Marketplace 'Receive Money' Trap",
+    "rbi_section": "RBI BE(A)WARE Part A (3) — Frauds Using Online Sales Platforms",
+    "rbi_precaution": "You NEVER need to enter your UPI PIN or approve a 'Collect / Request Money' prompt to RECEIVE money. Entering your UPI PIN always debits your account.",
+    "rbi_proactive_action": "Decline the UPI collect request immediately and block the buyer/sender. Never enter your UPI PIN to receive refunds, cashback, or sale payments.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "UPI Related Frauds",
+    "severity": "CRITICAL",
+    "tags": ["upi_collect", "marketplace", "pin_to_receive", "refund"],
+    "indicators": [
+      "Claims you will receive money/cashback/refund after approving UPI request",
+      "Asks to enter UPI PIN to 'accept' payment",
+      "Often poses as Army/defence buyer on OLX/Quikr/Facebook Marketplace"
+    ],
+    "keywords": [
+      "approve collect", "enter upi pin to receive", "receive cashback", "olx", "army officer", "request money",
+      "पिन डालें पैसे मिलेंगे", "कैशबैक", "యూపీఐ పిన్", "డబ్బు వస్తుంది", "pin enter cheste", "paise milenge"
+    ],
+    "safe_reply_en": "Decline the UPI collect request immediately. Remember: UPI PIN is only for sending money, never for receiving."
+  },
+  {
+    "id": "RBI-A04-APK-MALWARE",
+    "name": "Unverified APK / Malicious App Installation Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (4) — Frauds Due to Unknown/Unverified Mobile Apps",
+    "rbi_precaution": "Never download or install .apk files shared over WhatsApp, Telegram, or SMS (e.g., fake RTO e-Challan, wedding invite, PM-Kisan, or bank support APKs). Install apps only from official app stores.",
+    "rbi_proactive_action": "Do not download or open the APK file. If already installed, turn on Airplane Mode, uninstall the app, and change banking passwords from another safe device.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Malicious App / APK Fraud",
+    "severity": "CRITICAL",
+    "tags": ["apk", "malware", "unverified_app", "challan"],
+    "indicators": [
+      "Contains .apk file link or attachment",
+      "Poses as RTO e-Challan, wedding card, bank KYC app, or courier tracker"
+    ],
+    "keywords": [
+      ".apk", "echallan", "e-challan", "parivahan", "pm kisan", "wedding card", "install app",
+      "चालान", "एपीके", "చలాన్", "యాప్ ఇన్‌స్టాల్"
+    ],
+    "safe_reply_en": "Do not install any APK file from WhatsApp or SMS. Delete the message and block the sender."
+  },
+  {
+    "id": "RBI-A06-SCREEN-SHARE",
+    "name": "Screen-Sharing / Remote Access Support Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (6) — Frauds Using Screen Sharing Apps",
+    "rbi_precaution": "Never install remote-access or screen-sharing apps (AnyDesk, TeamViewer, QuickSupport, RustDesk) at the request of any caller claiming to be bank or customer support.",
+    "rbi_proactive_action": "Refuse to install any remote access app and disconnect the call. If installed, uninstall immediately and inform your bank.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Remote Access / Screen Sharing Fraud",
+    "severity": "CRITICAL",
+    "tags": ["screen_share", "remote_access", "customer_care"],
+    "indicators": [
+      "Asks to install AnyDesk, TeamViewer, QuickSupport, or AirDroid",
+      "Asks for 9-digit remote access code"
+    ],
+    "keywords": [
+      "anydesk", "teamviewer", "quicksupport", "rustdesk", "airdroid", "screen share", "remote access",
+      "एनीडेस्क", "स्क्रीन शेयर", "ఎనీడెస్క్", "స్క్రీన్ షేర్"
+    ],
+    "safe_reply_en": "Do not install AnyDesk/TeamViewer or share any access code. End communication and contact official support."
+  },
+  {
+    "id": "RBI-A08-FAKE-HELPLINE",
+    "name": "Fake Customer Care / Search Engine Helpline Fraud",
+    "rbi_section": "RBI BE(A)WARE Part A (8) — Compromising Credentials Through Search Engines",
+    "rbi_precaution": "Do not trust customer care numbers found via random web searches or forwarded messages. Always verify helpline numbers on the official bank website, passbook, or card.",
+    "rbi_proactive_action": "Ignore the unverified helpline number and look up the official toll-free number directly inside your bank/service app.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Fake Customer Care Fraud",
+    "severity": "HIGH",
+    "tags": ["fake_helpline", "customer_care", "personal_mobile"],
+    "indicators": [
+      "Provides a 10-digit personal mobile number as '24x7 customer care'",
+      "Promises instant refund or complaint resolution via WhatsApp"
+    ],
+    "keywords": [
+      "customer care", "helpline", "refund department", "toll free", "support executive",
+      "कस्टमर केयर", "हेल्पलाइन", "కస్టమర్ కేర్", "హెల్ప్‌లైన్"
+    ],
+    "safe_reply_en": "Do not call unverified customer care numbers. Check the official app or website directly."
+  },
+  {
+    "id": "RBI-A09-QR-SCAN",
+    "name": "QR Code Scan-to-Receive Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (9) — Scam Through QR Code Scan",
+    "rbi_precaution": "Scanning a QR code is ONLY used to PAY/SEND money, never to receive money. Do not scan any QR code sent by an unknown buyer or 'support agent'.",
+    "rbi_proactive_action": "Do not scan the QR code or enter your UPI PIN. Block the sender immediately.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "UPI / QR Code Fraud",
+    "severity": "CRITICAL",
+    "tags": ["qr_scam", "upi_collect", "pin_to_receive"],
+    "indicators": [
+      "Sends a QR code claiming scanning it will credit money to your account",
+      "Asks to scan QR and enter UPI PIN to get refund or payment"
+    ],
+    "keywords": [
+      "scan qr", "qr code", "scan to receive", "scan and get",
+      "क्यूआर कोड", "स्कैन करें पैसे", "క్యూఆర్ కోడ్", "స్కాన్ చేయండి"
+    ],
+    "safe_reply_en": "Never scan a QR code to receive money. Block the sender immediately."
+  },
+  {
+    "id": "RBI-A12-LOTTERY-REWARD",
+    "name": "Lottery / Prize / Cashback Advance-Fee Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (12) — Lottery Frauds",
+    "rbi_precaution": "Genuine lotteries, banks, or reward programs never ask for upfront processing fees, GST, or security deposits to release winnings.",
+    "rbi_proactive_action": "Do not pay any processing fee or share bank details. Delete and report the message as spam.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Lottery / Prize Fraud",
+    "severity": "HIGH",
+    "tags": ["lottery", "reward", "advance_fee"],
+    "indicators": [
+      "Announces unexpected KBC/WhatsApp/bank lottery win or big reward",
+      "Demands processing fee, tax, or registration deposit"
+    ],
+    "keywords": [
+      "congratulations", "won lottery", "kbc", "jackpot", "processing fee", "claim prize", "lucky winner",
+      "लॉटरी", "इनाम जीता", "లాటరీ", "బహుమతి గెలిచారు"
+    ],
+    "safe_reply_en": "Do not pay any advance fee or share personal details. Genuine prizes never require upfront payment."
+  },
+  {
+    "id": "RBI-A13-JOB-TASK",
+    "name": "Online Part-Time Job / Telegram Prepaid Task Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (13) — Online Job Frauds",
+    "rbi_precaution": "Legitimate employers never ask candidates to pay registration fees, security deposits, or 'prepaid task' investments to earn daily wages.",
+    "rbi_proactive_action": "Do not transfer any money for 'VIP tasks' or registration. Leave the Telegram/WhatsApp group and block the recruiter.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Job / Prepaid Task Fraud",
+    "severity": "HIGH",
+    "tags": ["job_scam", "telegram_task", "advance_fee"],
+    "indicators": [
+      "Promises ₹3,000–₹10,000 daily for liking YouTube videos or Google reviews",
+      "Moves conversation to Telegram and asks for prepaid deposits"
+    ],
+    "keywords": [
+      "part time job", "work from home", "like youtube", "google review", "telegram task", "daily income", "earn per day",
+      "पार्ट टाइम जॉब", "घर बैठे कमाएं", "పార్ట్ టైమ్ జాబ్", "రోజుకు సంపాదించండి"
+    ],
+    "safe_reply_en": "Do not pay any deposit or join unknown Telegram task groups. Block and report the number."
+  },
+  {
+    "id": "RBI-B01-FAKE-LOAN",
+    "name": "Fake Instant Loan App / Forged NBFC Sanction Scam",
+    "rbi_section": "RBI BE(A)WARE Part B (1, 2 & 4) — Fake Loan Ads, SMS & Apps",
+    "rbi_precaution": "Borrow only from RBI-registered banks/NBFCs. Never pay advance processing fees to personal UPI IDs or install unverified loan apps that demand contact-list access.",
+    "rbi_proactive_action": "Verify the lender on rbi.org.in before applying. Do not pay upfront charges or share Aadhaar/PAN photos over WhatsApp.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Fake Loan App / NBFC Fraud",
+    "severity": "HIGH",
+    "tags": ["fake_loan", "nbfc", "advance_fee"],
+    "indicators": [
+      "Offers instant pre-approved loan with zero CIBIL check",
+      "Asks for advance processing/insurance fee or APK download"
+    ],
+    "keywords": [
+      "instant loan", "pre-approved loan", "zero cibil", "sanction letter", "loan approved", "low interest loan",
+      "तुरंत लोन", "इंस्टेंट लोन", "తక్షణ లోన్", "లోన్ అప్రూవ్"
+    ],
+    "safe_reply_en": "Do not pay any advance loan fee or share KYC documents on WhatsApp. Verify lenders on rbi.org.in."
+  },
+  {
+    "id": "RBI-B05-INVESTMENT-PONZI",
+    "name": "Guaranteed-Return Investment / Fake IPO / Trading Group Scam",
+    "rbi_section": "RBI BE(A)WARE Part B (5) — Money Circulation / Ponzi Schemes",
+    "rbi_precaution": "If an investment scheme promises guaranteed or abnormally high returns (e.g., 2x in 7 days or VIP IPO allocation via WhatsApp groups), it is almost certainly fraudulent.",
+    "rbi_proactive_action": "Do not transfer funds to unknown trading apps or personal bank accounts. Verify brokers on SEBI's official website.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Investment / Trading Fraud",
+    "severity": "HIGH",
+    "tags": ["investment", "ponzi", "ipo_scam", "trading_group"],
+    "indicators": [
+      "Promises guaranteed daily profits or VIP institutional IPO allotment",
+      "Asks to deposit money into unrelated mule bank accounts"
+    ],
+    "keywords": [
+      "guaranteed return", "double your money", "vip trading", "ipo allotment", "stock tips", "crypto profit",
+      "डबल पैसा", "गारंटीड रिटर्न", "గ్యారంటీ రిటర్న్", "డబ్బు రెట్టింపు"
+    ],
+    "safe_reply_en": "Do not invest via WhatsApp/Telegram groups promising guaranteed returns. Exit and report the group."
+  },
+  {
+    "id": "IND-ELEC-DISCONNECT",
+    "name": "Electricity Bill Disconnection Threat Scam",
+    "rbi_section": "RBI BE(A)WARE Part A (2 & 6) — Vishing & Remote Access Impersonation",
+    "rbi_precaution": "Power distribution companies (DISCOMs) never threaten same-night disconnection via personal mobile numbers or ask you to install remote-access apps.",
+    "rbi_proactive_action": "Do not call the mobile number in the SMS. Check your electricity bill status directly on your official DISCOM app, BBPS, or UPI bill-pay.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Utility Bill / Electricity Impersonation Fraud",
+    "severity": "CRITICAL",
+    "tags": ["electricity", "utility_threat", "personal_mobile", "urgency"],
+    "indicators": [
+      "Threatens power disconnection tonight (e.g., 9:30 PM)",
+      "Claims previous month bill was not updated",
+      "Instructs to call a personal 10-digit electricity officer number"
+    ],
+    "keywords": [
+      "electricity", "power will be disconnected", "disconnected tonight", "electricity officer", "bill not updated", "discom",
+      "बिजली काट दी जाएगी", "बिजली बिल", "కరెంట్ కట్", "విద్యుత్ బిల్లు", "current cut", "bijli bill"
+    ],
+    "safe_reply_en": "Do not call the number. Power companies never ask you to call a personal mobile number. Verify your bill on your official DISCOM app."
+  },
+  {
+    "id": "IND-DIGITAL-ARREST",
+    "name": "Digital Arrest / Fake Police, CBI, ED or Customs Parcel Threat",
+    "rbi_section": "RBI BE(A)WARE Part A (2 & 14) — Impersonation, Coercion & Money Mules",
+    "rbi_precaution": "Indian police, CBI, ED, RBI, and courts NEVER conduct 'digital arrest' over video calls or ask you to transfer money to 'verify' innocence or clear a parcel.",
+    "rbi_proactive_action": "Disconnect immediately. Do not stay on video call or transfer any 'verification/bail' funds. Call 1930 or visit your nearest local police station.",
+    "ncrp_category": "Online Financial Fraud",
+    "ncrp_sub_category": "Digital Arrest / Impersonation of Law Enforcement",
+    "severity": "CRITICAL",
+    "tags": ["digital_arrest", "police_threat", "customs_parcel", "urgency"],
+    "indicators": [
+      "Threatens arrest warrant, CBI/ED/TRAI/Narcotics/Customs case",
+      "Claims illegal drugs/passports found in FedEx/DHL courier parcel",
+      "Demands video call 'digital arrest' or transfer to 'RBI safe account'"
+    ],
+    "keywords": [
+      "digital arrest", "cbi", "ed notice", "narcotics", "arrest warrant", "fedex parcel", "customs seized", "trai", "sim will be blocked", "money laundering",
+      "डिजिटल अरेस्ट", "पुलिस केस", "गिरफ्तारी वारंट", "డిజిటల్ అరెస్ట్", "పోలీస్ కేసు", "అరెస్ట్ వారెంట్"
+    ],
+    "safe_reply_en": "There is no such thing as 'digital arrest' in India. Disconnect immediately, transfer zero money, and report on 1930."
+  }
+]
