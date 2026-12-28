@@ -24,6 +24,8 @@ from app.models.schemas import (
     RuleEngineResult,
     VerdictType,
 )
+from app.schemas.pipeline import CheckResult, ReadResult
+from app.services.check_rules import check_result_to_legacy_rule_result, run_check_rules
 from app.services.ncrp_builder import build_ncrp_1930_draft
 from app.services.pattern_library import search_patterns
 from app.services.rule_engine import run_rule_engine
@@ -68,6 +70,8 @@ def _build_fallback_verdict(
     extracted: ExtractedMessage,
     rule_result: RuleEngineResult,
     response_language: str,
+    read_result: ReadResult | None = None,
+    check_result: CheckResult | None = None,
 ) -> KavachVerdict:
     """Deterministic fallback verdict when GEMINI_API_KEY is not configured."""
     candidates = search_patterns(
@@ -182,6 +186,8 @@ def _build_fallback_verdict(
         voice_script=voice_script,
         extracted=extracted,
         rule_result=rule_result,
+        read_result=read_result,
+        check_result=check_result,
         matched_patterns=matched,
         proactive_response=RbiProactiveResponse(
             recommended_reply=replies[lang],
@@ -198,6 +204,8 @@ async def judge_with_antigravity(
     extracted: ExtractedMessage,
     response_language: str = "en",
     on_step: Callable[[str, str], Awaitable[None]] | None = None,
+    read_result: ReadResult | None = None,
+    check_result: CheckResult | None = None,
 ) -> KavachVerdict:
     """
     Execute Steps 2 & 3 (Check & Judge) via the Google Antigravity SDK (`google-antigravity`).
@@ -208,24 +216,40 @@ async def judge_with_antigravity(
     settings = get_settings()
     has_key = bool(settings.gemini_api_key and settings.gemini_api_key != "your_google_ai_studio_api_key_here")
 
-    # Pre-compute deterministic rule result in memory so we always enforce the asymmetric floor
-    deterministic_rules = run_rule_engine(extracted)
+    # Prefer strict Step 2 CheckResult when ReadResult is provided; enforce asymmetric floor
+    if check_result is None and read_result is not None:
+        check_result = run_check_rules(read_result)
+
+    deterministic_rules = (
+        check_result_to_legacy_rule_result(check_result)
+        if check_result is not None
+        else run_rule_engine(extracted)
+    )
 
     if not has_key and not settings.google_genai_use_enterprise:
         if on_step:
             await on_step("check", f"Deterministic rules complete ({len(deterministic_rules.flags)} flags)")
             await on_step("judge", "Running deterministic RBI BE(A)WARE fallback assessment")
-        return _build_fallback_verdict(extracted, deterministic_rules, response_language)
+        return _build_fallback_verdict(
+            extracted,
+            deterministic_rules,
+            response_language,
+            read_result=read_result,
+            check_result=check_result,
+        )
 
     # Captured tool outputs strictly scoped to this single in-memory request
     state: dict[str, object] = {
         "rule_result": deterministic_rules,
+        "check_result": check_result,
         "ncrp_draft": None,
     }
 
     # --- Custom Domain Tools registered with Antigravity ---
     def run_scam_rule_engine() -> str:
-        """Step 2 (Check): Run Kavach's deterministic RBI BE(A)WARE scam rule engine on the extracted message."""
+        """Step 2 (Check): Run Kavach's deterministic 7-group RBI BE(A)WARE scam rule engine."""
+        if check_result is not None:
+            return check_result.model_dump_json()
         res = run_rule_engine(extracted)
         state["rule_result"] = res
         return res.model_dump_json()
@@ -352,6 +376,8 @@ CRITICAL GUIDELINES:
         voice_script=judged.voice_script,
         extracted=extracted,
         rule_result=rule_res,
+        read_result=read_result,
+        check_result=check_result,
         matched_patterns=judged.matched_patterns,
         proactive_response=judged.proactive_response,
         ncrp_draft=ncrp_draft,
