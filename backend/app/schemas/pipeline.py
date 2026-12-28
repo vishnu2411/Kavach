@@ -172,3 +172,110 @@ class CheckResult(BaseModel):
     normalized_urls: list[str] = Field(default_factory=list)
     suspicious_domains: list[str] = Field(default_factory=list)
     official_domains: list[str] = Field(default_factory=list)
+
+
+class JudgeVerdict(str, Enum):
+    SCAM = "SCAM"
+    SUSPICIOUS = "SUSPICIOUS"
+    SAFE = "SAFE"
+
+
+class RagExample(BaseModel):
+    """A single retrieved pool-split neighbor (zero dev/test leakage)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    pattern_id: str
+    language: str
+    script: str
+    channel: str
+    text: str
+    similarity: float = Field(ge=-1.0, le=1.0)
+
+
+class RagContext(BaseModel):
+    """Dual-bucket contrastive retrieval context (top_scam + top_safe)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    top_scam: list[RagExample] = Field(default_factory=list)
+    top_safe: list[RagExample] = Field(default_factory=list)
+    retrieval_mode: str = Field(default="embedding", description="'embedding' or 'lexical_fallback'")
+
+
+class JudgeResult(BaseModel):
+    """Step 3 (Judge) structured verdict grounded in pool RAG and asymmetric calibration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: JudgeVerdict
+    confidence: float = Field(ge=0.0, le=1.0)
+    scam_risk_score: float = Field(
+        ge=0.0,
+        le=1.0,
+        description="Continuous scam probability (0.0-1.0) used for asymmetric threshold calibration.",
+    )
+    matched_pattern_id: str = Field(
+        max_length=64,
+        description="Canonical pattern_id from app.core.pattern_library or 'safe_legitimate'.",
+    )
+    cited_pattern_name: str = Field(max_length=140)
+    reason_english: str = Field(max_length=600)
+    reason_user_language: str = Field(max_length=600)
+    action_steps_user_language: list[str] = Field(default_factory=list, max_length=5)
+
+
+class JudgeVerdict(str, Enum):
+    SCAM = "SCAM"
+    SUSPICIOUS = "SUSPICIOUS"
+    SAFE = "SAFE"
+
+
+class RagExample(BaseModel):
+    """A single retrieved pool-split neighbor (zero dev/test leakage)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    pattern_id: str
+    language: str
+    script: str
+    channel: str
+    text: str
+    similarity: float = Field(ge=-1.0, le=1.0)
+
+
+class RagContext(BaseModel):
+    """Dual-bucket contrastive retrieval context (top_scam + top_safe)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    top_scam: list[RagExample] = Field(default_factory=list)
+    top_safe: list[RagExample] = Field(default_factory=list)
+    retrieval_mode: str = Field(default="embedding", description="'embedding' or 'lexical_fallback'")
+
+
+class JudgeResult(BaseModel):
+    """Step 3 (Judge) structured verdict grounded in pool RAG and asymmetric calibration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: JudgeVerdict
+    confidence: float = Field(ge=0.0, le=1.0)
+    scam_risk_score: float = Field(
+        ge=0.0,
+        le=1.0,
+        description="Continuous scam probability (0.0-1.0) used for asymmetric threshold calibration.",
+    )
+    matched_pattern_id: str = Field(
+        max_length=64,
+        description="Canonical pattern_id from app.core.pattern_library or 'safe_legitimate'.",
+    )
+    cited_pattern_name: str = Field(max_length=140)
+    reason_english: str = Field(max_length=600)
+    reason_user_language: str = Field(max_length=600)
+    action_steps_user_language: list[str] = Field(default_factory=list, max_length=5)
+
