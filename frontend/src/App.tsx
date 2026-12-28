@@ -131,20 +131,20 @@ export default function App() {
     <div className="min-h-screen bg-[#0B1526] text-slate-100">
       {/* Header */}
       <header className="border-b border-slate-800/80 bg-[#0B1526]/90 backdrop-blur sticky top-0 z-10">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400">
               <Shield className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-lg font-bold tracking-tight text-white">
                 Kavach <span className="text-amber-400">· AI for Bharat</span>
               </h1>
-              <p className="text-xs text-slate-400">{ui.tagline}</p>
+              <p className="text-xs text-slate-400 leading-snug">{ui.tagline}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
               <Globe className="h-4 w-4 text-amber-400" />
               <select
