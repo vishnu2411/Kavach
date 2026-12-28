@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, Field
 
-from app.schemas.pipeline import CheckResult, ReadResult
+from app.schemas.pipeline import CheckResult, JudgeResult, RagContext, ReadResult
 
 
 VerdictType = Literal["SCAM", "SUSPICIOUS", "SAFE"]
@@ -178,6 +178,14 @@ class KavachVerdict(BaseModel):
     check_result: CheckResult | None = Field(
         default=None,
         description="Strict Step 2 (Check) 7-group deterministic rule output including protective signals.",
+    )
+    rag_context: RagContext | None = Field(
+        default=None,
+        description="Contrastive pool-split RAG neighbors (top_scam + top_safe).",
+    )
+    judge_result: JudgeResult | None = Field(
+        default=None,
+        description="Calibrated Step 3 JudgeResult with continuous scam_risk_score and canonical pattern_id.",
     )
     matched_patterns: list[MatchedPattern] = Field(default_factory=list)
     proactive_response: RbiProactiveResponse

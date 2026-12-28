@@ -16,7 +16,13 @@ class Settings(BaseSettings):
 
     kavach_reader_model: str = "gemini-3.8-flash"
     kavach_judge_model: str = "gemini-4-hydrogen"
+    kavach_fast_judge_model: str = "gemini-3.8-flash"
+    kavach_embedding_model: str = "gemini-embedding-001"
     kavach_tts_model: str = "gemini-omni-1.2-flash"
+
+    # Asymmetric calibration thresholds (tuned on dev split)
+    kavach_t_suspicious: float = 0.30
+    kavach_t_scam: float = 0.65
 
     backend_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

@@ -12,6 +12,8 @@ from fastapi.responses import StreamingResponse
 from app.models.schemas import InputModality, KavachVerdict
 from app.services.agent_judge import judge_with_antigravity
 from app.services.check_rules import run_check_rules
+from app.services.judge_service import run_judge_step
+from app.services.rag_retriever import retrieve_contrastive
 from app.services.read_service import read_result_to_extracted_message, run_read_step
 
 router = APIRouter(prefix="/api/v1", tags=["analyze"])
@@ -66,14 +68,29 @@ async def analyze_message(
             already_paid=already_paid,
         )
         check_res = run_check_rules(read_res)
+        rag_query = f"{read_res.english_summary}\n{read_res.raw_text}".strip()
+        rag_ctx = await retrieve_contrastive(rag_query, k_scam=3, k_safe=2)
+        judge_res, _ = await run_judge_step(
+            read_res,
+            check_res,
+            rag_ctx,
+            response_language=response_language,
+        )
         extracted = read_result_to_extracted_message(read_res, modality=modality)
 
-        return await judge_with_antigravity(
+        verdict = await judge_with_antigravity(
             extracted=extracted,
             response_language=response_language,
             read_result=read_res,
             check_result=check_res,
         )
+        verdict.rag_context = rag_ctx
+        verdict.judge_result = judge_res
+        # Enforce calibrated JudgeResult verdict if stricter than Antigravity's
+        rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
+        if rank[judge_res.verdict.value] > rank[verdict.verdict]:
+            verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+        return verdict
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -128,6 +145,14 @@ async def analyze_message_stream(
                 ))
                 await queue.put(("step", {"step": "check", "status": "running", "message": "Running 7-group RBI BE(A)WARE rules..."}))
                 check_res = run_check_rules(read_res)
+                rag_query = f"{read_res.english_summary}\n{read_res.raw_text}".strip()
+                rag_ctx = await retrieve_contrastive(rag_query, k_scam=3, k_safe=2)
+                judge_res, _ = await run_judge_step(
+                    read_res,
+                    check_res,
+                    rag_ctx,
+                    response_language=response_language,
+                )
                 extracted = read_result_to_extracted_message(read_res, modality=modality)
 
                 verdict = await judge_with_antigravity(
@@ -137,6 +162,11 @@ async def analyze_message_stream(
                     read_result=read_res,
                     check_result=check_res,
                 )
+                verdict.rag_context = rag_ctx
+                verdict.judge_result = judge_res
+                rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
+                if rank[judge_res.verdict.value] > rank[verdict.verdict]:
+                    verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
                 await queue.put(("step", {"step": "judge", "status": "done", "message": f"Verdict ready: {verdict.verdict}"}))
                 await queue.put(("result", verdict.model_dump()))
             except Exception as exc:
