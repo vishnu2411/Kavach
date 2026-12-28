@@ -1,10 +1,369 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  CheckCircle2,
+  FileImage,
+  Globe,
+  Loader2,
+  Lock,
+  MessageSquareText,
+  Mic,
+  Shield,
+  Square,
+  Upload,
+} from 'lucide-react'
+import { analyzeMessageStream, fetchHealth } from './api'
+import { VerdictDashboard } from './components/VerdictDashboard'
+import { getUiStrings, LANGUAGES, SAMPLE_MESSAGES } from './i18n'
+import type { HealthStatus, KavachVerdict, StepEvent } from './types'
+
+type TabMode = 'text' | 'image' | 'audio'
+
 export default function App() {
+  const [lang, setLang] = useState('en')
+  const [tab, setTab] = useState<TabMode>('text')
+  const [text, setText] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [alreadyPaid, setAlreadyPaid] = useState(false)
+
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [steps, setSteps] = useState<Record<string, StepEvent>>({})
+  const [result, setResult] = useState<KavachVerdict | null>(null)
+  const [health, setHealth] = useState<HealthStatus | null>(null)
+
+  // Voice recording state
+  const [recording, setRecording] = useState(false)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+
+  const ui = getUiStrings(lang)
+
+  useEffect(() => {
+    fetchHealth()
+      .then(setHealth)
+      .catch(() => setHealth(null))
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  function handleFileSelect(selected: File | null) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setFile(selected)
+    if (selected && selected.type.startsWith('image/')) {
+      setPreviewUrl(URL.createObjectURL(selected))
+    } else {
+      setPreviewUrl(null)
+    }
+  }
+
+  async function toggleRecording() {
+    if (recording) {
+      recorderRef.current?.stop()
+      setRecording(false)
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      chunksRef.current = []
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+        const recordedFile = new File([blob], 'voice-note.webm', { type: 'audio/webm' })
+        handleFileSelect(recordedFile)
+        stream.getTracks().forEach((t) => t.stop())
+      }
+      recorderRef.current = recorder
+      recorder.start()
+      setRecording(true)
+    } catch {
+      setError('Microphone access was denied. You can upload an audio file instead.')
+    }
+  }
+
+  async function handleAnalyze(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setResult(null)
+
+    if (tab === 'text' && !text.trim()) {
+      setError('Please paste an SMS, WhatsApp message, or payment link to check.')
+      return
+    }
+    if ((tab === 'image' || tab === 'audio') && !file) {
+      setError(`Please upload a ${tab === 'image' ? 'screenshot' : 'voice note'} first.`)
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('response_language', lang)
+    formData.append('already_paid', String(alreadyPaid))
+    if (text.trim()) formData.append('text', text.trim())
+    if (file && tab !== 'text') formData.append('file', file)
+
+    setLoading(true)
+    setSteps({
+      read: { step: 'read', status: 'running', message: 'Reading input...' },
+      check: { step: 'check', status: 'pending', message: 'Waiting for rules...' },
+      judge: { step: 'judge', status: 'pending', message: 'Waiting for RBI Judge...' },
+    })
+
+    try {
+      const verdict = await analyzeMessageStream(formData, (ev) => {
+        setSteps((prev) => ({ ...prev, [ev.step]: ev }))
+      })
+      setResult(verdict)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold text-amber-400">Kavach</h1>
-        <p className="text-slate-300">AI Scam Shield for Bharat — Initial Scaffold</p>
-      </div>
-    </main>
+    <div className="min-h-screen bg-[#0B1526] text-slate-100">
+      {/* Header */}
+      <header className="border-b border-slate-800/80 bg-[#0B1526]/90 backdrop-blur sticky top-0 z-10">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400">
+              <Shield className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-white">
+                Kavach <span className="text-amber-400">· AI for Bharat</span>
+              </h1>
+              <p className="text-xs text-slate-400">{ui.tagline}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
+              <Globe className="h-4 w-4 text-amber-400" />
+              <select
+                aria-label="Response language"
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                className="bg-transparent text-sm font-medium text-white outline-none cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+                    {l.native} ({l.label})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+        {/* Privacy & Status Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-xs text-slate-300">
+          <span className="inline-flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 text-emerald-400" />
+            {ui.privacyBadge}
+          </span>
+          {health && (
+            <span className="text-slate-400">
+              RBI Patterns: <strong className="text-slate-200">{health.rbi_patterns_loaded}</strong> · Mode:{' '}
+              <strong className={health.live_ai_configured ? 'text-emerald-400' : 'text-amber-400'}>
+                {health.live_ai_configured ? 'Live Gemini + Antigravity' : 'Deterministic RBI Rules (add GEMINI_API_KEY for full AI)'}
+              </strong>
+            </span>
+          )}
+        </div>
+
+        {/* Input Card */}
+        <form
+          onSubmit={handleAnalyze}
+          className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-white">{ui.forwardTitle}</h2>
+            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+              {(
+                [
+                  { id: 'text', label: ui.tabText, icon: MessageSquareText },
+                  { id: 'image', label: ui.tabScreenshot, icon: FileImage },
+                  { id: 'audio', label: ui.tabAudio, icon: Mic },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon
+                const active = tab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id)
+                      setError(null)
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {tab === 'text' && (
+            <div className="space-y-3">
+              <textarea
+                rows={4}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={ui.placeholder}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-4 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">{ui.samplesLabel}</span>
+                {SAMPLE_MESSAGES.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => setText(s.text)}
+                    className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                  >
+                    <span className="mr-1 font-bold text-amber-400">{s.langTag}</span>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'image' && (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-8 text-center transition hover:border-amber-400">
+              <Upload className="mb-2 h-8 w-8 text-amber-400" />
+              <p className="text-sm font-medium text-white">
+                {file ? file.name : 'Click to upload WhatsApp, SMS, or UPI screenshot (PNG/JPG/WEBP)'}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">Processed strictly in RAM — never saved to disk</p>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
+              />
+              {previewUrl && (
+                <img
+                  src={previewUrl}
+                  alt="Uploaded screenshot preview"
+                  className="mt-4 max-h-56 rounded-lg border border-slate-700 object-contain"
+                />
+              )}
+            </label>
+          )}
+
+          {tab === 'audio' && (
+            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-8 text-center">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={toggleRecording}
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                    recording
+                      ? 'bg-red-600 text-white hover:bg-red-500'
+                      : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                  }`}
+                >
+                  {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {recording ? 'Stop Recording' : 'Record Voice Note'}
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+                  <Upload className="h-4 w-4" />
+                  Upload Audio File
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+              <p className="text-xs text-slate-400">
+                {file ? `Selected audio: ${file.name}` : 'Supports MP3, WAV, OGG, M4A, WEBM voice notes in any Indian language'}
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={alreadyPaid}
+                onChange={(e) => setAlreadyPaid(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-600 accent-amber-500"
+              />
+              {ui.alreadyPaidLabel}
+            </label>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-400 disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shield className="h-4 w-4" />}
+              {loading ? ui.checkingButton : ui.checkButton}
+            </button>
+          </div>
+        </form>
+
+        {/* Live 3-Step Pipeline Progress */}
+        {(loading || Object.keys(steps).length > 0) && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                { key: 'read', title: '1 · Read (Gemini)' },
+                { key: 'check', title: '2 · Check (RBI Rules)' },
+                { key: 'judge', title: '3 · Judge (Antigravity)' },
+              ] as const
+            ).map((s) => {
+              const ev = steps[s.key]
+              const status = ev?.status ?? 'pending'
+              return (
+                <div
+                  key={s.key}
+                  className={`rounded-xl border px-4 py-3 text-xs transition ${
+                    status === 'done'
+                      ? 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200'
+                      : status === 'running'
+                        ? 'border-amber-500/50 bg-amber-950/20 text-amber-200'
+                        : 'border-slate-800 bg-slate-900/40 text-slate-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>{s.title}</span>
+                    {status === 'done' && <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+                    {status === 'running' && <Loader2 className="h-4 w-4 animate-spin text-amber-400" />}
+                  </div>
+                  <p className="mt-1 truncate text-[11px] opacity-85">{ev?.message ?? 'Pending...'}</p>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-xl border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200">
+            {error}
+          </div>
+        )}
+
+        {result && <VerdictDashboard result={result} ui={ui} />}
+      </main>
+    </div>
   )
 }

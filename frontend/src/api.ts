@@ -1,0 +1,87 @@
+import type { HealthStatus, KavachVerdict, StepEvent } from './types'
+
+export async function fetchHealth(): Promise<HealthStatus> {
+  const res = await fetch('/api/v1/health')
+  if (!res.ok) throw new Error('Backend health check failed')
+  return res.json()
+}
+
+export async function analyzeMessageStream(
+  formData: FormData,
+  onStep: (ev: StepEvent) => void,
+): Promise<KavachVerdict> {
+  const res = await fetch('/api/v1/analyze/stream', {
+    method: 'POST',
+    body: formData,
+  })
+
+  if (!res.ok) {
+    let detail = `Analysis failed (${res.status})`
+    try {
+      const err = await res.json()
+      if (err?.detail) detail = err.detail
+    } catch {
+      // ignore json parse error
+    }
+    throw new Error(detail)
+  }
+
+  const reader = res.body?.getReader()
+  if (!reader) throw new Error('Streaming not supported by browser')
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let finalVerdict: KavachVerdict | null = null
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop() ?? ''
+
+    for (const block of blocks) {
+      let eventName = 'message'
+      let dataLine = ''
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) eventName = line.slice(6).trim()
+        else if (line.startsWith('data:')) dataLine += line.slice(5).trim()
+      }
+      if (!dataLine) continue
+      const parsed = JSON.parse(dataLine)
+
+      if (eventName === 'step') {
+        onStep(parsed as StepEvent)
+      } else if (eventName === 'result') {
+        finalVerdict = parsed as KavachVerdict
+      } else if (eventName === 'error') {
+        throw new Error(parsed.detail || 'Pipeline error')
+      }
+    }
+  }
+
+  if (!finalVerdict) {
+    throw new Error('Analysis stream ended without a verdict')
+  }
+  return finalVerdict
+}
+
+export async function fetchSpeechAudio(text: string, language: string): Promise<Blob> {
+  const res = await fetch('/api/v1/speak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, language }),
+  })
+  if (!res.ok) {
+    let detail = 'TTS unavailable'
+    try {
+      const err = await res.json()
+      if (err?.detail) detail = err.detail
+    } catch {
+      // ignore
+    }
+    throw new Error(detail)
+  }
+  return res.blob()
+}
