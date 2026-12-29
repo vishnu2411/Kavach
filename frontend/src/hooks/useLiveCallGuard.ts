@@ -76,6 +76,32 @@ export function useLiveCallGuard() {
     }
   }, [stop])
 
+  const simulateChunk = useCallback((transcript: string) => {
+    setError(null)
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = new WebSocket(`${proto}//${window.location.host}/ws/live-call`)
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ transcript }))
+    }
+    ws.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data) as LiveCallAlert
+        setAlert(data)
+        if (data.alert_level === 'CRITICAL' && 'vibrate' in navigator) {
+          navigator.vibrate([300, 150, 300, 150, 400])
+        }
+      } catch {
+        // ignore
+      } finally {
+        ws.close()
+      }
+    }
+    ws.onerror = () => {
+      setError('Live Call Guard WebSocket failed. Ensure backend is running.')
+      ws.close()
+    }
+  }, [])
+
   useEffect(() => stop, [stop])
 
   return {
@@ -84,6 +110,7 @@ export function useLiveCallGuard() {
     error,
     start,
     stop,
+    simulateChunk,
     dismissAlert: () => setAlert(null),
   }
 }

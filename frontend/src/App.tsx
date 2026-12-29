@@ -117,6 +117,36 @@ export default function App() {
     handleFileSelect(next[0] ?? null)
   }
 
+  async function loadSampleScreenshots(urls: string[]) {
+    setError(null)
+    try {
+      const loaded = await Promise.all(
+        urls.map(async (u) => {
+          const res = await fetch(u)
+          const blob = await res.blob()
+          const name = u.split('/').pop() || 'sample.png'
+          return new File([blob], name, { type: blob.type || 'image/png' })
+        }),
+      )
+      setScreenshots(loaded)
+      handleFileSelect(loaded[0] ?? null)
+    } catch {
+      setError('Could not load sample screenshot.')
+    }
+  }
+
+  async function loadSampleAudio(url: string) {
+    setError(null)
+    try {
+      const res = await fetch(url)
+      const blob = await res.blob()
+      const name = url.split('/').pop() || 'sample.mp3'
+      handleFileSelect(new File([blob], name, { type: blob.type || 'audio/mpeg' }))
+    } catch {
+      setError('Could not load sample voice note.')
+    }
+  }
+
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -322,31 +352,57 @@ export default function App() {
           )}
 
           {tab === 'image' && (
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-8 text-center transition hover:border-amber-400">
-              <Upload className="mb-2 h-8 w-8 text-amber-400" />
-              <p className="text-sm font-medium text-white">
-                {screenshots.length > 0
-                  ? `${screenshots.length} screenshot(s) selected: ${screenshots.map((s, i) => `${i + 1}. ${s.name}`).join(', ')}`
-                  : 'Click to upload 1–5 chronological screenshots (WhatsApp, SMS, UPI QR)'}
-              </p>
-              <p className="mt-1 text-xs text-slate-400">
-                Decodes embedded UPI QR codes automatically · Processed strictly in RAM
-              </p>
-              <input
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => handleScreenshotsSelect(e.target.files)}
-              />
-              {previewUrl && (
-                <img
-                  src={previewUrl}
-                  alt="Uploaded screenshot preview"
-                  className="mt-4 max-h-56 rounded-lg border border-slate-700 object-contain"
+            <div className="space-y-3">
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-8 text-center transition hover:border-amber-400">
+                <Upload className="mb-2 h-8 w-8 text-amber-400" />
+                <p className="text-sm font-medium text-white">
+                  {screenshots.length > 0
+                    ? `${screenshots.length} screenshot(s) selected: ${screenshots.map((s, i) => `${i + 1}. ${s.name}`).join(', ')}`
+                    : 'Click to upload 1–5 chronological screenshots (WhatsApp, SMS, UPI QR)'}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Decodes embedded UPI QR codes automatically · Processed strictly in RAM
+                </p>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleScreenshotsSelect(e.target.files)}
                 />
-              )}
-            </label>
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Uploaded screenshot preview"
+                    className="mt-4 max-h-56 rounded-lg border border-slate-700 object-contain"
+                  />
+                )}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">Try sample screenshots:</span>
+                <button
+                  type="button"
+                  onClick={() => loadSampleScreenshots(['/samples/sample_olx_qr_scam.png'])}
+                  className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                >
+                  <span className="mr-1 font-bold text-amber-400">QR</span>
+                  OLX UPI QR Scam (₹15,000)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    loadSampleScreenshots([
+                      '/samples/sample_telegram_turn1.png',
+                      '/samples/sample_telegram_turn2.png',
+                    ])
+                  }
+                  className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                >
+                  <span className="mr-1 font-bold text-amber-400">2-Turn</span>
+                  Telegram Grooming Thread
+                </button>
+              </div>
+            </div>
           )}
 
           {tab === 'live_call' && (
@@ -370,6 +426,40 @@ export default function App() {
                 {liveCall.listening ? <Square className="h-4 w-4" /> : <Radio className="h-4 w-4" />}
                 {liveCall.listening ? 'Stop Listening' : 'Start Speakerphone Guard'}
               </button>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-slate-800 w-full">
+                <span className="text-xs text-slate-400">Test Live Call Guard (WS):</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    liveCall.simulateChunk(
+                      'CBI Cyber Cell se bol raha hoon, call mat kaatna, digital arrest warrant issue hua hai.',
+                    )
+                  }
+                  className="rounded-lg border border-red-500/40 bg-red-950/40 px-2.5 py-1 text-xs font-medium text-red-200 hover:bg-red-900/60"
+                >
+                  Simulate: CBI Digital Arrest Scam
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    liveCall.simulateChunk(
+                      'Customer care speaking: please download AnyDesk from Play Store and tell me the 9 digit code.',
+                    )
+                  }
+                  className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-900/60"
+                >
+                  Simulate: AnyDesk Support Scam
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    liveCall.simulateChunk('Hello mom, I am reaching home in 15 minutes, keep dinner ready.')
+                  }
+                  className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-900/60"
+                >
+                  Simulate: Safe Family Call
+                </button>
+              </div>
               {liveCall.alert && (
                 <p className="text-xs font-medium text-amber-300">{liveCall.alert.banner_text}</p>
               )}
@@ -406,6 +496,25 @@ export default function App() {
               <p className="text-xs text-slate-400">
                 {file ? `Selected audio: ${file.name}` : 'Supports MP3, WAV, OGG, M4A, WEBM voice notes in any Indian language'}
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-slate-800 w-full">
+                <span className="text-xs text-slate-400">Try sample voice notes:</span>
+                <button
+                  type="button"
+                  onClick={() => loadSampleAudio('/samples/sample_digital_arrest_hinglish.mp3')}
+                  className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                >
+                  <span className="mr-1 font-bold text-amber-400">Hinglish</span>
+                  Digital Arrest Voice Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadSampleAudio('/samples/sample_electricity_telugu.mp3')}
+                  className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                >
+                  <span className="mr-1 font-bold text-amber-400">TE</span>
+                  Electricity Disconnect Voice Note
+                </button>
+              </div>
             </div>
           )}
 
