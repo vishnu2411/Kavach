@@ -35,13 +35,32 @@ app.add_middleware(
 )
 
 
-@app.middleware("http")
-async def add_privacy_headers(request, call_next):
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["X-Kavach-Privacy"] = "in-memory-zero-storage"
-    return response
+class PrivacyHeadersMiddleware:
+    """Pure-ASGI middleware so StreamingResponse (SSE) is never buffered by BaseHTTPMiddleware."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_privacy_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                existing = {k.lower() for k, _ in headers}
+                if b"cache-control" not in existing:
+                    headers.append((b"cache-control", b"no-store, no-cache, must-revalidate"))
+                headers.append((b"pragma", b"no-cache"))
+                headers.append((b"x-kavach-privacy", b"in-memory-zero-storage"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_privacy_headers)
+
+
+app.add_middleware(PrivacyHeadersMiddleware)
 
 
 app.include_router(analyze_router)
