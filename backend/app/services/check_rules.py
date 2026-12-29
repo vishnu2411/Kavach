@@ -19,6 +19,7 @@ from app.schemas.pipeline import (
     RuleSeverity,
     ThreatType,
 )
+from app.services.audio_service import has_vocal_coercion_cue
 from app.services.normalizer import (
     extract_domain,
     extract_phone_numbers,
@@ -563,6 +564,47 @@ def run_check_rules(read_res: ReadResult) -> CheckResult:
                 severity=RuleSeverity.HIGH,
                 detail="Short, context-thin accusation of document misuse or financial fraud; treated as suspicious.",
                 rbi_ref="RBI BE(A)WARE Part A (2) — Impersonation & Vishing",
+            )
+        )
+
+    if has_vocal_coercion_cue(combined):
+        score += 45
+        tags.update({"digital_arrest", "police_threat", "vishing"})
+        flags.append(
+            CheckFlag(
+                code="VOCAL_COERCION_CUE",
+                group="authority_coercion",
+                title="Live call coercion cue detected ('do not hang up / stay on call')",
+                severity=RuleSeverity.CRITICAL,
+                detail="Spoken transcript pressures victim not to disconnect or stay on video call.",
+                rbi_ref="RBI BE(A)WARE Part A (2) — Coercive Vishing & Digital Arrest",
+            )
+        )
+
+    if read_res.escalation_arc_detected:
+        score += 65
+        tags.update({"job_scam", "telegram_task", "investment", "advance_fee"})
+        flags.append(
+            CheckFlag(
+                code="RULE_THREAD_ESCALATION",
+                group="thread_escalation",
+                title="Multi-turn grooming escalation (cold outreach -> Telegram/deposit)",
+                severity=RuleSeverity.CRITICAL,
+                detail="Conversation escalates from unsolicited outreach into Telegram migration and/or fee/deposit demand.",
+                rbi_ref="RBI BE(A)WARE Part A (13) & Part B (5) — Task Job & Investment Grooming",
+            )
+        )
+    elif read_res.platform_migration_detected:
+        score += 30
+        tags.update({"job_scam", "telegram_task"})
+        flags.append(
+            CheckFlag(
+                code="RULE_PLATFORM_MIGRATION",
+                group="thread_escalation",
+                title="Pushes conversation onto Telegram / external channel",
+                severity=RuleSeverity.HIGH,
+                detail="Sender asks victim to move to Telegram, a primary tactic in prepaid task & investment scams.",
+                rbi_ref="RBI BE(A)WARE Part A (13) — Online Job / Task Frauds",
             )
         )
 

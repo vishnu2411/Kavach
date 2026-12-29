@@ -11,10 +11,15 @@ from fastapi.responses import StreamingResponse
 
 from app.models.schemas import InputModality, KavachVerdict
 from app.services.agent_judge import judge_with_antigravity
+from app.services.audio_service import validate_audio_bytes
 from app.services.check_rules import run_check_rules
 from app.services.judge_service import run_judge_step
 from app.services.rag_retriever import retrieve_contrastive
-from app.services.read_service import read_result_to_extracted_message, run_read_step
+from app.services.read_service import (
+    read_result_to_extracted_message,
+    run_read_step,
+    run_read_thread,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["analyze"])
 
@@ -187,3 +192,103 @@ async def analyze_message_stream(
             await task
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/analyze/audio", response_model=KavachVerdict)
+async def analyze_audio_note(
+    file: UploadFile = File(...),
+    text: str = Form(default=""),
+    response_language: str = Form(default="en"),
+    already_paid: bool = Form(default=False),
+) -> KavachVerdict:
+    """Analyze a forwarded WhatsApp/SMS voice note or call recording (<= 5 MB, strictly in memory)."""
+    audio_bytes: bytes | None = None
+    try:
+        audio_bytes = await file.read()
+        mime_type = validate_audio_bytes(audio_bytes, file.content_type, file.filename)
+
+        read_res, _ = await run_read_step(
+            text=text,
+            file_bytes=audio_bytes,
+            mime_type=mime_type,
+            modality="audio",
+            already_paid=already_paid,
+        )
+        check_res = run_check_rules(read_res)
+        rag_query = f"{read_res.english_summary}\n{read_res.raw_text}".strip()
+        rag_ctx = await retrieve_contrastive(rag_query, k_scam=3, k_safe=2)
+        judge_res, _ = await run_judge_step(read_res, check_res, rag_ctx, response_language=response_language)
+        extracted = read_result_to_extracted_message(read_res, modality="audio")
+
+        verdict = await judge_with_antigravity(
+            extracted=extracted,
+            response_language=response_language,
+            read_result=read_res,
+            check_result=check_res,
+        )
+        verdict.rag_context = rag_ctx
+        verdict.judge_result = judge_res
+        rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
+        if rank[judge_res.verdict.value] > rank[verdict.verdict]:
+            verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+        return verdict
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        audio_bytes = None
+
+
+@router.post("/analyze/thread", response_model=KavachVerdict)
+async def analyze_thread(
+    messages: list[str] = Form(default=[]),
+    files: list[UploadFile] = File(default=[]),
+    response_language: str = Form(default="en"),
+    already_paid: bool = Form(default=False),
+) -> KavachVerdict:
+    """Analyze a multi-turn conversation (up to 5 chronological screenshots and/or text turns) in memory."""
+    if len(files) > 5 or len(messages) > 5:
+        raise HTTPException(status_code=400, detail="Thread analysis supports at most 5 screenshots or 5 messages.")
+    if not files and not any(m.strip() for m in messages):
+        raise HTTPException(status_code=400, detail="Provide at least one screenshot or message turn.")
+
+    image_buffers: list[tuple[bytes, str]] = []
+    try:
+        for upload in files:
+            raw = await upload.read()
+            if len(raw) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Each screenshot must be under 10 MB.")
+            mime = (upload.content_type or "image/png").lower()
+            image_buffers.append((raw, mime))
+
+        read_res, _ = await run_read_thread(
+            messages=messages,
+            images=image_buffers,
+            already_paid=already_paid,
+        )
+        check_res = run_check_rules(read_res)
+        rag_query = f"{read_res.english_summary}\n{read_res.raw_text}".strip()
+        rag_ctx = await retrieve_contrastive(rag_query, k_scam=3, k_safe=2)
+        judge_res, _ = await run_judge_step(read_res, check_res, rag_ctx, response_language=response_language)
+        modality: InputModality = "image" if image_buffers else "text"
+        extracted = read_result_to_extracted_message(read_res, modality=modality)
+
+        verdict = await judge_with_antigravity(
+            extracted=extracted,
+            response_language=response_language,
+            read_result=read_res,
+            check_result=check_res,
+        )
+        verdict.rag_context = rag_ctx
+        verdict.judge_result = judge_res
+        rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
+        if rank[judge_res.verdict.value] > rank[verdict.verdict]:
+            verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+        return verdict
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        image_buffers.clear()
