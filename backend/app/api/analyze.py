@@ -174,6 +174,14 @@ async def analyze_message_stream(
                 check_res = run_check_rules(read_res)
                 rag_query = f"{read_res.english_summary}\n{read_res.raw_text}".strip()
                 rag_ctx = await retrieve_contrastive(rag_query, k_scam=3, k_safe=2)
+                await queue.put((
+                    "step",
+                    {
+                        "step": "judge",
+                        "status": "running",
+                        "message": "Matched historical scam patterns; running RBI Judge...",
+                    },
+                ))
                 judge_res, _ = await run_judge_step(
                     read_res,
                     check_res,
@@ -220,7 +228,11 @@ async def analyze_message_stream(
         task = asyncio.create_task(run_pipeline())
         try:
             while True:
-                item = await queue.get()
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=5.0)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
                 if item is None:
                     break
                 ev, payload = item
@@ -228,7 +240,15 @@ async def analyze_message_stream(
         finally:
             await task
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/analyze/audio", response_model=KavachVerdict)

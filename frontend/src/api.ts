@@ -6,14 +6,37 @@ export async function fetchHealth(): Promise<HealthStatus> {
   return res.json()
 }
 
+async function analyzeMessageFallback(formData: FormData): Promise<KavachVerdict> {
+  const res = await fetch('/api/v1/analyze', {
+    method: 'POST',
+    body: formData,
+  })
+  if (!res.ok) {
+    let detail = `Analysis failed (${res.status})`
+    try {
+      const err = await res.json()
+      if (err?.detail) detail = err.detail
+    } catch {
+      // ignore
+    }
+    throw new Error(detail)
+  }
+  return res.json()
+}
+
 export async function analyzeMessageStream(
   formData: FormData,
   onStep: (ev: StepEvent) => void,
 ): Promise<KavachVerdict> {
-  const res = await fetch('/api/v1/analyze/stream', {
-    method: 'POST',
-    body: formData,
-  })
+  let res: Response
+  try {
+    res = await fetch('/api/v1/analyze/stream', {
+      method: 'POST',
+      body: formData,
+    })
+  } catch {
+    return analyzeMessageFallback(formData)
+  }
 
   if (!res.ok) {
     let detail = `Analysis failed (${res.status})`
@@ -27,42 +50,50 @@ export async function analyzeMessageStream(
   }
 
   const reader = res.body?.getReader()
-  if (!reader) throw new Error('Streaming not supported by browser')
+  if (!reader) return analyzeMessageFallback(formData)
 
   const decoder = new TextDecoder()
   let buffer = ''
   let finalVerdict: KavachVerdict | null = null
 
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
 
-    buffer += decoder.decode(value, { stream: true })
-    const blocks = buffer.split('\n\n')
-    buffer = blocks.pop() ?? ''
+      buffer += decoder.decode(value, { stream: true })
+      const blocks = buffer.split('\n\n')
+      buffer = blocks.pop() ?? ''
 
-    for (const block of blocks) {
-      let eventName = 'message'
-      let dataLine = ''
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) eventName = line.slice(6).trim()
-        else if (line.startsWith('data:')) dataLine += line.slice(5).trim()
-      }
-      if (!dataLine) continue
-      const parsed = JSON.parse(dataLine)
+      for (const block of blocks) {
+        let eventName = 'message'
+        let dataLine = ''
+        for (const line of block.split('\n')) {
+          if (line.startsWith(':')) continue
+          if (line.startsWith('event:')) eventName = line.slice(6).trim()
+          else if (line.startsWith('data:')) dataLine += line.slice(5).trim()
+        }
+        if (!dataLine) continue
+        const parsed = JSON.parse(dataLine)
 
-      if (eventName === 'step') {
-        onStep(parsed as StepEvent)
-      } else if (eventName === 'result') {
-        finalVerdict = parsed as KavachVerdict
-      } else if (eventName === 'error') {
-        throw new Error(parsed.detail || 'Pipeline error')
+        if (eventName === 'step') {
+          onStep(parsed as StepEvent)
+        } else if (eventName === 'result') {
+          finalVerdict = parsed as KavachVerdict
+        } else if (eventName === 'error') {
+          throw new Error(parsed.detail || 'Pipeline error')
+        }
       }
     }
+  } catch (err) {
+    if (!finalVerdict && err instanceof TypeError) {
+      return analyzeMessageFallback(formData)
+    }
+    throw err
   }
 
   if (!finalVerdict) {
-    throw new Error('Analysis stream ended without a verdict')
+    return analyzeMessageFallback(formData)
   }
   return finalVerdict
 }

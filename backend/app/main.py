@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -79,24 +76,6 @@ async def health_check() -> dict[str, object]:
 async def list_rbi_patterns() -> list[ScamPattern]:
     """Return the curated RBI BE(A)WARE scam pattern library."""
     return load_scam_patterns()
-
-
-# Serve built React SPA when running inside Cloud Run container (/app/static)
-_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-if _STATIC_DIR.is_dir():
-    _ASSETS_DIR = _STATIC_DIR / "assets"
-    if _ASSETS_DIR.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(_ASSETS_DIR)), name="assets")
-    _SAMPLES_DIR = _STATIC_DIR / "samples"
-    if _SAMPLES_DIR.is_dir():
-        app.mount("/samples", StaticFiles(directory=str(_SAMPLES_DIR)), name="samples")
-
-    @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
-        candidate = _STATIC_DIR / full_path
-        if full_path and candidate.is_file():
-            return FileResponse(str(candidate))
-        return FileResponse(str(_STATIC_DIR / "index.html"))
 
 
 # Serve built React SPA when running inside Cloud Run container (/app/static)
