@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import io
 import re
 from abc import ABC, abstractmethod
 
+import edge_tts
 import httpx
 
 from app.config import get_settings
@@ -15,15 +17,15 @@ MAX_TTS_CHARS = 600
 
 # Voice & BCP-47 locale map for all supported Indian languages
 LANGUAGE_TTS_MAP: dict[str, dict[str, str]] = {
-    "en": {"locale": "en-IN", "gcloud_voice": "en-IN-Neural2-A", "sarvam_speaker": "anushka"},
-    "hi": {"locale": "hi-IN", "gcloud_voice": "hi-IN-Neural2-A", "sarvam_speaker": "anushka"},
-    "te": {"locale": "te-IN", "gcloud_voice": "te-IN-Standard-A", "sarvam_speaker": "manisha"},
-    "ta": {"locale": "ta-IN", "gcloud_voice": "ta-IN-Neural2-A", "sarvam_speaker": "vidya"},
-    "kn": {"locale": "kn-IN", "gcloud_voice": "kn-IN-Standard-A", "sarvam_speaker": "arya"},
-    "ml": {"locale": "ml-IN", "gcloud_voice": "ml-IN-Standard-A", "sarvam_speaker": "manisha"},
-    "bn": {"locale": "bn-IN", "gcloud_voice": "bn-IN-Standard-A", "sarvam_speaker": "anushka"},
-    "mr": {"locale": "mr-IN", "gcloud_voice": "mr-IN-Standard-A", "sarvam_speaker": "anushka"},
-    "gu": {"locale": "gu-IN", "gcloud_voice": "gu-IN-Standard-A", "sarvam_speaker": "anushka"},
+    "en": {"locale": "en-IN", "edge_voice": "en-IN-NeerjaNeural", "gcloud_voice": "en-IN-Neural2-A", "sarvam_speaker": "anushka"},
+    "hi": {"locale": "hi-IN", "edge_voice": "hi-IN-SwaraNeural", "gcloud_voice": "hi-IN-Neural2-A", "sarvam_speaker": "anushka"},
+    "te": {"locale": "te-IN", "edge_voice": "te-IN-ShrutiNeural", "gcloud_voice": "te-IN-Standard-A", "sarvam_speaker": "manisha"},
+    "ta": {"locale": "ta-IN", "edge_voice": "ta-IN-PallaviNeural", "gcloud_voice": "ta-IN-Neural2-A", "sarvam_speaker": "vidya"},
+    "kn": {"locale": "kn-IN", "edge_voice": "kn-IN-SapnaNeural", "gcloud_voice": "kn-IN-Standard-A", "sarvam_speaker": "arya"},
+    "ml": {"locale": "ml-IN", "edge_voice": "ml-IN-SobhanaNeural", "gcloud_voice": "ml-IN-Standard-A", "sarvam_speaker": "manisha"},
+    "bn": {"locale": "bn-IN", "edge_voice": "bn-IN-TanishaaNeural", "gcloud_voice": "bn-IN-Standard-A", "sarvam_speaker": "anushka"},
+    "mr": {"locale": "mr-IN", "edge_voice": "mr-IN-AarohiNeural", "gcloud_voice": "mr-IN-Standard-A", "sarvam_speaker": "anushka"},
+    "gu": {"locale": "gu-IN", "edge_voice": "gu-IN-DhwaniNeural", "gcloud_voice": "gu-IN-Standard-A", "sarvam_speaker": "anushka"},
 }
 
 _URL_STRIP_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
@@ -111,6 +113,24 @@ class GoogleCloudTTSProvider(TTSProvider):
             return base64.b64decode(b64), "audio/mpeg"
 
 
+class EdgeNeuralTTSProvider(TTSProvider):
+    """Free Indian Neural TTS via edge-tts returning compact in-memory MP3 (< 60 KB, zero API credits)."""
+
+    async def synthesize(self, text: str, language: str) -> tuple[bytes, str]:
+        meta = LANGUAGE_TTS_MAP.get(language, LANGUAGE_TTS_MAP["en"])
+        voice = meta["edge_voice"]
+        communicator = edge_tts.Communicate(text=text, voice=voice, rate="-6%")
+        buf = io.BytesIO()
+        async for chunk in communicator.stream():
+            if chunk.get("type") == "audio" and chunk.get("data"):
+                buf.write(chunk["data"])
+        audio_bytes = buf.getvalue()
+        buf.close()
+        if not audio_bytes:
+            raise RuntimeError(f"Edge Neural TTS returned empty audio for {voice}.")
+        return audio_bytes, "audio/mpeg"
+
+
 class GeminiFallbackTTSProvider(TTSProvider):
     async def synthesize(self, text: str, language: str) -> tuple[bytes, str]:
         return await _gemini_fallback_tts(text, language)
@@ -122,7 +142,7 @@ def get_active_tts_provider() -> TTSProvider:
         return SarvamTTSProvider(settings.sarvam_api_key)
     if settings.google_cloud_tts_api_key:
         return GoogleCloudTTSProvider(settings.google_cloud_tts_api_key)
-    return GeminiFallbackTTSProvider()
+    return EdgeNeuralTTSProvider()
 
 
 async def synthesize_regional_tts(text: str, language: str = "en") -> tuple[bytes, str]:
