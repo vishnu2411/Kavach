@@ -86,10 +86,10 @@ export async function analyzeThread(formData: FormData): Promise<KavachVerdict> 
 }
 
 export async function fetchSpeechAudio(text: string, language: string): Promise<Blob> {
-  const res = await fetch('/api/v1/speak', {
+  const res = await fetch('/api/v1/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, language }),
+    body: JSON.stringify({ text: text.slice(0, 600), language }),
   })
   if (!res.ok) {
     let detail = 'TTS unavailable'

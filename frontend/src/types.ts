@@ -88,6 +88,14 @@ export interface LiveCallAlert {
   flags: string[]
 }
 
+export interface OfficialAlternative {
+  sector: string
+  title: string
+  safe_method: string
+  official_portal: string
+  helpline: string
+}
+
 export interface KavachVerdict {
   verdict: VerdictType
   confidence: number
@@ -100,6 +108,7 @@ export interface KavachVerdict {
   read_result?: ReadResultSummary | null
   matched_patterns: MatchedPattern[]
   proactive_response: RbiProactiveResponse
+  official_alternative?: OfficialAlternative | null
   ncrp_draft: Ncrp1930Draft
   pipeline_mode: 'live_agent' | 'fallback_rules'
 }

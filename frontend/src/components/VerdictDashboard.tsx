@@ -8,92 +8,58 @@ import {
   PhoneCall,
   ShieldAlert,
   ShieldCheck,
-  Volume2,
-  Loader2,
 } from 'lucide-react'
-import { fetchSpeechAudio } from '../api'
 import type { UiStrings } from '../i18n'
 import type { KavachVerdict } from '../types'
+import { AudioExplainerBar } from './AudioExplainerBar'
+import { OfficialAlternativeCard } from './OfficialAlternativeCard'
 
 interface Props {
   result: KavachVerdict
   ui: UiStrings
+  elderView?: boolean
+}
+
+const LOCALIZED_SCAM_BADGE: Record<string, Record<'SCAM' | 'SUSPICIOUS' | 'SAFE', string>> = {
+  en: { SCAM: 'SCAM — DO NOT PAY', SUSPICIOUS: 'SUSPICIOUS — VERIFY FIRST', SAFE: 'SAFE' },
+  hi: { SCAM: 'खतरा (SCAM) — पैसे न भेजें', SUSPICIOUS: 'संदिग्ध — पहले जांचें', SAFE: 'सुरक्षित (SAFE)' },
+  te: { SCAM: 'మోసం (SCAM) — డబ్బు పంపవద్దు', SUSPICIOUS: 'అనుమానాస్పదం — నిర్ధారించుకోండి', SAFE: 'సురక్షితం (SAFE)' },
+  ta: { SCAM: 'மோசடி (SCAM) — பணம் அனுப்பாதீர்', SUSPICIOUS: 'சந்தேகம் — சரிபார்க்கவும்', SAFE: 'பாதுகாப்பு (SAFE)' },
+  kn: { SCAM: 'ಮೋಸ (SCAM) — ಹಣ ಕಳುಹಿಸಬೇಡಿ', SUSPICIOUS: 'ಅನುಮಾನಾಸ್ಪದ', SAFE: 'ಸುರಕ್ಷಿತ (SAFE)' },
+  ml: { SCAM: 'തട്ടിപ്പ് (SCAM) — പണം അയക്കരുത്', SUSPICIOUS: 'സംശയാസ്പദം', SAFE: 'സുരക്ഷിതം (SAFE)' },
+  bn: { SCAM: 'প্রতারণা (SCAM) — টাকা পাঠাবেন না', SUSPICIOUS: 'সন্দেহজনক', SAFE: 'নিরাপদ (SAFE)' },
+  mr: { SCAM: 'फसवणूक (SCAM) — पैसे पाठवू नका', SUSPICIOUS: 'संशयास्पद', SAFE: 'सुरक्षित (SAFE)' },
+  gu: { SCAM: 'છેતરપિંડી (SCAM) — પૈસા ન મોકલો', SUSPICIOUS: 'શંકાસ્પદ', SAFE: 'સુરક્ષિત (SAFE)' },
 }
 
 const VERDICT_STYLES = {
   SCAM: {
     badge: 'bg-red-600 text-white border-red-400',
-    card: 'border-red-500/40 bg-red-950/25',
+    card: 'border-red-500/50 bg-red-950/35',
     icon: ShieldAlert,
     label: 'SCAM',
   },
   SUSPICIOUS: {
     badge: 'bg-amber-500 text-slate-950 border-amber-300',
-    card: 'border-amber-500/40 bg-amber-950/20',
+    card: 'border-amber-500/50 bg-amber-950/25',
     icon: AlertTriangle,
     label: 'SUSPICIOUS',
   },
   SAFE: {
     badge: 'bg-emerald-600 text-white border-emerald-400',
-    card: 'border-emerald-500/40 bg-emerald-950/20',
+    card: 'border-emerald-500/40 bg-emerald-950/25',
     icon: ShieldCheck,
     label: 'SAFE',
   },
 }
 
-const SPEECH_LOCALE: Record<string, string> = {
-  en: 'en-IN',
-  hi: 'hi-IN',
-  te: 'te-IN',
-  ta: 'ta-IN',
-  kn: 'kn-IN',
-  ml: 'ml-IN',
-  bn: 'bn-IN',
-  mr: 'mr-IN',
-  gu: 'gu-IN',
-}
-
-export function VerdictDashboard({ result, ui }: Props) {
-  const [speaking, setSpeaking] = useState(false)
-  const [audioNote, setAudioNote] = useState<string | null>(null)
+export function VerdictDashboard({ result, ui, elderView = false }: Props) {
   const [copied, setCopied] = useState(false)
 
   const style = VERDICT_STYLES[result.verdict]
   const VerdictIcon = style.icon
-
-  async function handleReadAloud() {
-    setSpeaking(true)
-    setAudioNote(null)
-    try {
-      const blob = await fetchSpeechAudio(result.voice_script, result.response_language)
-      const url = URL.createObjectURL(blob)
-      const audio = new Audio(url)
-      audio.onended = () => {
-        URL.revokeObjectURL(url)
-        setSpeaking(false)
-      }
-      audio.onerror = () => {
-        URL.revokeObjectURL(url)
-        setSpeaking(false)
-      }
-      await audio.play()
-    } catch {
-      // Graceful fallback to browser Web Speech API when Gemini TTS key is not configured
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-        const utter = new SpeechSynthesisUtterance(result.voice_script)
-        utter.lang = SPEECH_LOCALE[result.response_language] ?? 'en-IN'
-        utter.rate = 0.95
-        utter.onend = () => setSpeaking(false)
-        utter.onerror = () => setSpeaking(false)
-        window.speechSynthesis.speak(utter)
-        setAudioNote('Playing via browser voice (configure GEMINI_API_KEY for Gemini native Indian TTS).')
-      } else {
-        setAudioNote('Audio playback unavailable in this browser.')
-        setSpeaking(false)
-      }
-    }
-  }
+  const localizedBanner =
+    (LOCALIZED_SCAM_BADGE[result.response_language] ?? LOCALIZED_SCAM_BADGE.en)[result.verdict]
 
   async function handleCopyDraft() {
     await navigator.clipboard.writeText(result.ncrp_draft.complaint_narrative)
@@ -101,6 +67,74 @@ export function VerdictDashboard({ result, ui }: Props) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  // ==================== ELDER VIEW (Low-Literacy, High-Contrast, Auto-Audio) ====================
+  if (elderView) {
+    return (
+      <section className="space-y-5">
+        <div className={`rounded-2xl border-2 p-6 shadow-2xl space-y-5 ${style.card}`}>
+          <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xl font-extrabold sm:text-2xl ${style.badge}`}>
+            <VerdictIcon className="h-8 w-8 shrink-0" />
+            <span>{localizedBanner}</span>
+          </div>
+
+          <h2 className="text-xl font-bold leading-snug text-white sm:text-2xl">{result.headline}</h2>
+
+          <AudioExplainerBar
+            text={result.voice_script}
+            language={result.response_language}
+            labelPlay={ui.readAloud}
+            labelPlaying={ui.playingAudio}
+            autoPlay={result.verdict !== 'SAFE'}
+            large
+          />
+
+          <p className="rounded-xl bg-slate-950/70 p-4 text-lg leading-relaxed text-slate-100">
+            {result.voice_script}
+          </p>
+
+          {result.read_result?.decoded_qrs && result.read_result.decoded_qrs.length > 0 && (
+            <div className="rounded-xl border-2 border-red-400 bg-red-950/70 p-4 text-lg font-semibold text-red-100">
+              Scanning a QR code sends money; it NEVER receives money.
+              {result.read_result.decoded_qrs[0].payee_vpa && (
+                <p className="mt-1 font-mono text-base text-amber-300">
+                  Payee: {result.read_result.decoded_qrs[0].payee_vpa}
+                  {result.read_result.decoded_qrs[0].amount ? ` · ₹${result.read_result.decoded_qrs[0].amount}` : ''}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <h3 className="text-lg font-bold text-amber-300">{ui.doNowTitle}</h3>
+            <ol className="space-y-3 text-lg text-white">
+              {result.proactive_response.do_now_steps.slice(0, 3).map((step, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-emerald-400" />
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {result.verdict !== 'SAFE' && (
+            <a
+              href="tel:1930"
+              className="flex w-full items-center justify-center gap-3 rounded-2xl bg-red-600 px-6 py-4 text-xl font-extrabold text-white shadow-xl hover:bg-red-500"
+            >
+              <PhoneCall className="h-6 w-6" />
+              Call 1930 Cyber Crime Helpline
+            </a>
+          )}
+        </div>
+
+        {result.official_alternative && (
+          <OfficialAlternativeCard card={result.official_alternative} large />
+        )}
+      </section>
+    )
+  }
+
+  // ==================== STANDARD FULL VIEW ====================
   return (
     <section className="space-y-6">
       {/* Main Verdict Banner */}
@@ -129,21 +163,17 @@ export function VerdictDashboard({ result, ui }: Props) {
             <h2 className="text-xl font-bold text-white sm:text-2xl">{result.headline}</h2>
           </div>
 
-          <button
-            type="button"
-            onClick={handleReadAloud}
-            disabled={speaking}
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
-          >
-            {speaking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Volume2 className="h-4 w-4" />}
-            {speaking ? ui.playingAudio : ui.readAloud}
-          </button>
+          <AudioExplainerBar
+            text={result.voice_script}
+            language={result.response_language}
+            labelPlay={ui.readAloud}
+            labelPlaying={ui.playingAudio}
+          />
         </div>
 
         <p className="mt-4 rounded-xl bg-slate-900/60 p-3.5 text-sm leading-relaxed text-slate-200">
           {result.voice_script}
         </p>
-        {audioNote && <p className="mt-2 text-xs text-amber-300/90">{audioNote}</p>}
 
         {result.read_result?.decoded_qrs && result.read_result.decoded_qrs.length > 0 && (
           <div className="mt-4 rounded-xl border border-red-500/50 bg-red-950/50 p-4 text-sm text-red-100 space-y-1">
@@ -161,9 +191,13 @@ export function VerdictDashboard({ result, ui }: Props) {
         )}
       </div>
 
+      {/* Zero-Trust Official Alternative Card directly below verdict */}
+      {result.official_alternative && (
+        <OfficialAlternativeCard card={result.official_alternative} />
+      )}
+
       {/* Two-Column Details: Why + Proactive RBI Response */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Why */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
           <h3 className="text-base font-semibold text-amber-400">{ui.whyTitle}</h3>
           <ul className="space-y-2.5 text-sm text-slate-200">
@@ -201,7 +235,6 @@ export function VerdictDashboard({ result, ui }: Props) {
           )}
         </div>
 
-        {/* Proactive RBI Response */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
           <h3 className="text-base font-semibold text-amber-400">{ui.doNowTitle}</h3>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm text-amber-100">

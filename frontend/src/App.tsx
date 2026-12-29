@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
+  Eye,
   FileImage,
   Globe,
   Loader2,
@@ -24,7 +25,8 @@ import type { HealthStatus, KavachVerdict, StepEvent } from './types'
 type TabMode = 'text' | 'image' | 'audio' | 'live_call'
 
 export default function App() {
-  const [lang, setLang] = useState('en')
+  const [lang, setLang] = useState<string>(() => localStorage.getItem('kavach_pref_lang') || 'en')
+  const [elderView, setElderView] = useState<boolean>(() => localStorage.getItem('kavach_elder_view') === 'true')
   const [tab, setTab] = useState<TabMode>('text')
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -45,6 +47,14 @@ export default function App() {
   const chunksRef = useRef<Blob[]>([])
 
   const ui = getUiStrings(lang)
+
+  useEffect(() => {
+    localStorage.setItem('kavach_pref_lang', lang)
+  }, [lang])
+
+  useEffect(() => {
+    localStorage.setItem('kavach_elder_view', String(elderView))
+  }, [elderView])
 
   useEffect(() => {
     fetchHealth()
@@ -144,6 +154,7 @@ export default function App() {
       } else {
         const formData = new FormData()
         formData.append('response_language', lang)
+        formData.append('preferred_output_language', lang)
         formData.append('already_paid', String(alreadyPaid))
         if (text.trim()) formData.append('text', text.trim())
         if (tab === 'image' && screenshots[0]) formData.append('file', screenshots[0])
@@ -178,8 +189,21 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setElderView((v) => !v)}
+              aria-pressed={elderView}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                elderView
+                  ? 'border-amber-400 bg-amber-500 text-slate-950'
+                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Elder View</span>
+            </button>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5">
               <Globe className="h-4 w-4 text-amber-400" />
               <select
                 aria-label="Response language"
@@ -430,7 +454,7 @@ export default function App() {
           </div>
         )}
 
-        {result && <VerdictDashboard result={result} ui={ui} />}
+        {result && <VerdictDashboard result={result} ui={ui} elderView={elderView} />}
       </main>
 
       {/* Fullscreen High-Contrast Live Call Guard Alert Overlay */}
