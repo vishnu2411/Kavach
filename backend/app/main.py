@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.analyze import router as analyze_router, ws_router
 from app.api.tts import router as tts_router
+from app.api.whatsapp_webhook import router as whatsapp_router
 from app.config import get_settings
 from app.models.schemas import ScamPattern
 from app.services.pattern_library import load_scam_patterns
@@ -43,6 +44,7 @@ async def add_privacy_headers(request, call_next):
 app.include_router(analyze_router)
 app.include_router(ws_router)
 app.include_router(tts_router)
+app.include_router(whatsapp_router)
 
 
 @app.get("/api/v1/health")

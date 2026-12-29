@@ -26,6 +26,20 @@ class Settings(BaseSettings):
     kavach_t_suspicious: float = 0.25
     kavach_t_scam: float = 0.60
 
+    # Optional WhatsApp Cloud API & Stateless Guardian Alert settings
+    whatsapp_verify_token: str = "kavach_verify_token"
+    whatsapp_app_secret: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    guardian_token_secret: str = "kavach-ephemeral-guardian-signing-key"
+
+    # Optional WhatsApp Cloud API & Stateless Guardian Alert settings
+    whatsapp_verify_token: str = "kavach_verify_token"
+    whatsapp_app_secret: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    guardian_token_secret: str = "kavach-ephemeral-guardian-signing-key"
+
     backend_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     @property
