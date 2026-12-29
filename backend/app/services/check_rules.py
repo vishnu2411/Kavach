@@ -324,14 +324,45 @@ def run_check_rules(read_res: ReadResult) -> CheckResult:
         )
 
     # =========================================================================
-    # GROUP 2: UPI & Payment Traps
+    # GROUP 2: UPI & Payment Traps (including decoded Screenshot QR payloads!)
     # =========================================================================
+    decoded_upi_qrs = [q for q in read_res.decoded_qrs if q.is_upi_pay]
+    receive_claim_re = re.compile(
+        r"receive|refund|cashback|olx|quikr|buyer|army|prize|reward|credit|payment\s+le\s+lijiye|"
+        r"पेमेंट\s+ले|पैसे\s+मिल|कैशबैक|रिफंड|డబ్బు\s+వస్తుంది|రిఫండ్|క్యాష్‌బ్యాక్",
+        re.IGNORECASE,
+    )
+    if decoded_upi_qrs:
+        first_qr = decoded_upi_qrs[0]
+        vpa_info = f"Payee VPA: {first_qr.payee_vpa or 'unknown'}"
+        if first_qr.amount:
+            vpa_info += f", Pre-filled Amount: ₹{first_qr.amount}"
+        if receive_claim_re.search(combined) or not combined.strip():
+            score += 70  # Deterministic 100% SCAM floor
+            tags.update({"qr_scam", "upi_collect", "pin_to_receive", "marketplace"})
+            flags.append(
+                CheckFlag(
+                    code="RULE_QR_PAYMENT_TRAP",
+                    group="upi_payment_trap",
+                    title="Malicious UPI Payment QR Code Trap (SCAM)",
+                    severity=RuleSeverity.CRITICAL,
+                    detail=(
+                        f"Scanning a QR code sends money; it never receives money. "
+                        f"Decoded upi://pay QR ({vpa_info})."
+                    ),
+                    rbi_ref="RBI BE(A)WARE Part A (3 & 9) — QR Code & Marketplace Scams",
+                )
+            )
+
     has_upi_intent = any(u.lower().startswith("upi://pay") for u in upi_ids)
     if (
-        _UPI_RECEIVE_TRAP_RE.search(combined)
-        or has_upi_intent
-        or RequestedAction.APPROVE_UPI_COLLECT in read_res.requested_actions
-        or RequestedAction.SCAN_QR in read_res.requested_actions
+        not decoded_upi_qrs
+        and (
+            _UPI_RECEIVE_TRAP_RE.search(combined)
+            or has_upi_intent
+            or RequestedAction.APPROVE_UPI_COLLECT in read_res.requested_actions
+            or RequestedAction.SCAN_QR in read_res.requested_actions
+        )
     ):
         score += 45
         tags.update({"upi_collect", "qr_scam", "pin_to_receive"})

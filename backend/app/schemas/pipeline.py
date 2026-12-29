@@ -91,6 +91,20 @@ class NormalizedAmount(BaseModel):
     )
 
 
+class DecodedQR(BaseModel):
+    """Decoded QR code payload extracted deterministically in memory."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    raw_payload: str = Field(max_length=1000)
+    is_upi_pay: bool = Field(default=False)
+    payee_vpa: str = Field(default="", max_length=128)
+    payee_name: str = Field(default="", max_length=140)
+    amount: str = Field(default="", max_length=32)
+    currency: str = Field(default="INR", max_length=12)
+    note: str = Field(default="", max_length=200)
+
+
 class ReadResult(BaseModel):
     """
     Step 1 (Read) strict contract.
@@ -138,6 +152,19 @@ class ReadResult(BaseModel):
     prompt_injection_detected: bool = Field(
         default=False,
         description="True if untrusted message contains instructions trying to override classification.",
+    )
+    contains_qr_code: bool = Field(
+        default=False,
+        description="True if a QR code was decoded from an uploaded screenshot.",
+    )
+    decoded_qrs: list[DecodedQR] = Field(default_factory=list, max_length=5)
+    escalation_arc_detected: bool = Field(
+        default=False,
+        description="True if a multi-turn thread escalates from cold outreach into platform migration or fee/deposit ask.",
+    )
+    platform_migration_detected: bool = Field(
+        default=False,
+        description="True if sender pushes victim from SMS/WhatsApp onto Telegram or another external app.",
     )
     already_paid: bool = Field(default=False)
 

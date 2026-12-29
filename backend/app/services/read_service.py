@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.models.schemas import ExtractedMessage, InputModality
 from app.schemas.pipeline import (
     ChannelType,
+    DecodedQR,
     LanguageCode,
     NormalizedAmount,
     ReadResult,
@@ -25,6 +26,7 @@ from app.services.normalizer import (
     extract_urls,
     refang_url,
 )
+from app.services.qr_scanner import scan_bytes as scan_qr_bytes
 
 PROMPT_INJECTION_REGEX = re.compile(
     r"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|"
@@ -284,6 +286,50 @@ def read_result_to_extracted_message(read_res: ReadResult, modality: InputModali
     )
 
 
+def _merge_decoded_qrs(read_res: ReadResult, decoded_qrs: list[DecodedQR]) -> ReadResult:
+    """Merge deterministic QR payloads (UPI VPAs, amounts, non-UPI URLs) into ReadResult."""
+    if not decoded_qrs:
+        return read_res
+
+    urls = list(read_res.urls)
+    upis = list(read_res.upi_ids)
+    amounts = list(read_res.amounts)
+    actions = [a for a in read_res.requested_actions if a != RequestedAction.NONE]
+
+    if RequestedAction.SCAN_QR not in actions:
+        actions.append(RequestedAction.SCAN_QR)
+
+    for qr in decoded_qrs:
+        if qr.is_upi_pay:
+            if qr.payee_vpa and qr.payee_vpa not in upis:
+                upis.append(qr.payee_vpa)
+            if qr.raw_payload not in upis:
+                upis.append(qr.raw_payload)
+            if qr.amount:
+                try:
+                    val = float(qr.amount.replace(",", ""))
+                except ValueError:
+                    val = None
+                span = f"₹{qr.amount}"
+                if not any(a.raw_span == span for a in amounts):
+                    amounts.append(NormalizedAmount(raw_span=span, amount_inr=val))
+        else:
+            refanged = refang_url(qr.raw_payload)
+            if refanged and refanged not in urls and ("." in refanged or refanged.startswith(("http://", "https://"))):
+                urls.append(refanged)
+
+    return read_res.model_copy(
+        update={
+            "urls": urls[:15],
+            "upi_ids": upis[:10],
+            "amounts": amounts[:10],
+            "requested_actions": actions[:8] or [RequestedAction.NONE],
+            "contains_qr_code": True,
+            "decoded_qrs": decoded_qrs[:5],
+        }
+    )
+
+
 async def run_read_step(
     *,
     text: str = "",
@@ -293,7 +339,8 @@ async def run_read_step(
     already_paid: bool = False,
 ) -> tuple[ReadResult, bool]:
     """
-    Execute Step 1 (Read) strictly in memory with untrusted delimiter isolation & dual-path unioning.
+    Execute Step 1 (Read) strictly in memory with untrusted delimiter isolation,
+    in-memory QR decoding (for screenshots), and dual-path entity unioning.
     Returns (ReadResult, used_live_gemini).
     """
     settings = get_settings()
@@ -302,10 +349,18 @@ async def run_read_step(
         and settings.gemini_api_key != "your_google_ai_studio_api_key_here"
     )
 
-    py_res = _deterministic_extract_signals(text, modality=modality, already_paid=already_paid)
+    # Always run deterministic in-memory QR scan on images (zero API credits!)
+    decoded_qrs: list[DecodedQR] = []
+    if file_bytes is not None and modality == "image":
+        decoded_qrs = scan_qr_bytes(file_bytes)
+
+    py_res = _merge_decoded_qrs(
+        _deterministic_extract_signals(text, modality=modality, already_paid=already_paid),
+        decoded_qrs,
+    )
 
     if not has_key and not settings.google_genai_use_enterprise:
-        if file_bytes is not None and not text.strip():
+        if file_bytes is not None and not text.strip() and not decoded_qrs:
             raise RuntimeError(
                 "GEMINI_API_KEY is required to read screenshots or voice notes. "
                 "Add GEMINI_API_KEY to backend/.env or paste text/URL to test deterministic mode."
@@ -347,10 +402,10 @@ async def run_read_step(
             modality=modality,
             already_paid=already_paid,
         )
-        merged = _merge_dual_path(llm_res, py_on_extracted)
+        merged = _merge_decoded_qrs(_merge_dual_path(llm_res, py_on_extracted), decoded_qrs)
         return merged, True
     except Exception:
-        # Zero-crash schema validity guarantee: fall back to deterministic extraction if text exists
-        if text.strip():
+        # Zero-crash schema validity guarantee: fall back to deterministic extraction if text or QR exists
+        if text.strip() or decoded_qrs:
             return py_res, False
         raise
