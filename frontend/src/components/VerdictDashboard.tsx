@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   BookOpen,
@@ -8,7 +8,9 @@ import {
   PhoneCall,
   ShieldAlert,
   ShieldCheck,
+  Users,
 } from 'lucide-react'
+import { notifyGuardian } from '../api'
 import type { UiStrings } from '../i18n'
 import type { IncidentLossStatus, KavachVerdict } from '../types'
 import { AudioExplainerBar } from './AudioExplainerBar'
@@ -58,10 +60,29 @@ const VERDICT_STYLES = {
 
 export function VerdictDashboard({ result, ui, elderView = false }: Props) {
   const [copied, setCopied] = useState(false)
+  const [guardianNotified, setGuardianNotified] = useState(false)
+  const notifiedKeyRef = useRef<string>('')
   const [lossStatus, setLossStatus] = useState<IncidentLossStatus>(
     result.incident_kit?.loss_status ??
       (result.extracted.already_paid ? 'MONEY_LOST_OR_OTP_SHARED' : 'ATTEMPT_ONLY'),
   )
+
+  const matchedPatternId = result.incident_kit?.matched_pattern_id ?? 'other_scam'
+  const categoryTitle = result.matched_patterns[0]?.pattern_name ?? 'Suspected Financial Scam'
+  // Strictly redacted category-only WhatsApp share text (zero raw SMS, phones, UPIs, or URLs)
+  const redactedFamilyText = `Kavach Warning: A high-confidence '${categoryTitle}' scam was just detected on my phone. Please call me right now to double-check before I transfer any money or share any code.`
+  const familyShareUrl = `https://wa.me/?text=${encodeURIComponent(redactedFamilyText)}`
+
+  useEffect(() => {
+    const token = localStorage.getItem('kavach_guardian_token')
+    const key = `${result.verdict}:${matchedPatternId}:${result.headline}`
+    if (token && result.verdict === 'SCAM' && notifiedKeyRef.current !== key) {
+      notifiedKeyRef.current = key
+      void notifyGuardian(token, result.verdict, matchedPatternId).then((r) => {
+        if (r.sent) setGuardianNotified(true)
+      })
+    }
+  }, [matchedPatternId, result.headline, result.verdict])
 
   const style = VERDICT_STYLES[result.verdict]
   const VerdictIcon = style.icon
@@ -124,13 +145,29 @@ export function VerdictDashboard({ result, ui, elderView = false }: Props) {
           </div>
 
           {result.verdict !== 'SAFE' && (
-            <a
-              href="tel:1930"
-              className="flex w-full items-center justify-center gap-3 rounded-2xl bg-red-600 px-6 py-4 text-xl font-extrabold text-white shadow-xl hover:bg-red-500"
-            >
-              <PhoneCall className="h-6 w-6" />
-              Call 1930 Cyber Crime Helpline
-            </a>
+            <div className="space-y-3">
+              <a
+                href="tel:1930"
+                className="flex w-full items-center justify-center gap-3 rounded-2xl bg-red-600 px-6 py-4 text-xl font-extrabold text-white shadow-xl hover:bg-red-500"
+              >
+                <PhoneCall className="h-6 w-6" />
+                Call 1930 Cyber Crime Helpline
+              </a>
+              <a
+                href={familyShareUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-700 px-6 py-4 text-lg font-extrabold text-white shadow-xl hover:bg-emerald-600"
+              >
+                <Users className="h-6 w-6" />
+                Alert Family Member on WhatsApp (Private)
+              </a>
+              {guardianNotified && (
+                <p className="text-center text-sm font-semibold text-emerald-300">
+                  Metadata-only Guardian alert sent (category &amp; time only — zero message details).
+                </p>
+              )}
+            </div>
           )}
         </div>
 
@@ -181,6 +218,25 @@ export function VerdictDashboard({ result, ui, elderView = false }: Props) {
         <p className="mt-4 rounded-xl bg-slate-900/60 p-3.5 text-sm leading-relaxed text-slate-200">
           {result.voice_script}
         </p>
+
+        {result.verdict !== 'SAFE' && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a
+              href={familyShareUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/60 bg-emerald-600/20 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-600/35"
+            >
+              <Users className="h-4 w-4" />
+              Alert Family Member (Redacted WhatsApp Share)
+            </a>
+            {guardianNotified && (
+              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                Guardian Notified (Metadata Only)
+              </span>
+            )}
+          </div>
+        )}
 
         {result.read_result?.decoded_qrs && result.read_result.decoded_qrs.length > 0 && (
           <div className="mt-4 rounded-xl border border-red-500/50 bg-red-950/50 p-4 text-sm text-red-100 space-y-1">

@@ -14,9 +14,11 @@ import {
   ShieldAlert,
   Square,
   Upload,
+  Users,
   X,
 } from 'lucide-react'
 import { analyzeMessageStream, analyzeThread, fetchHealth } from './api'
+import { GuardianPairingModal } from './components/GuardianPairingModal'
 import { VerdictDashboard } from './components/VerdictDashboard'
 import { useLiveCallGuard } from './hooks/useLiveCallGuard'
 import { getUiStrings, LANGUAGES, SAMPLE_MESSAGES } from './i18n'
@@ -27,6 +29,9 @@ type TabMode = 'text' | 'image' | 'audio' | 'live_call'
 export default function App() {
   const [lang, setLang] = useState<string>(() => localStorage.getItem('kavach_pref_lang') || 'en')
   const [elderView, setElderView] = useState<boolean>(() => localStorage.getItem('kavach_elder_view') === 'true')
+  const [guardianOpen, setGuardianOpen] = useState(false)
+  const [guardianToken, setGuardianToken] = useState<string>(() => localStorage.getItem('kavach_guardian_token') || '')
+  const [guardianLabel, setGuardianLabel] = useState<string>(() => localStorage.getItem('kavach_guardian_label') || 'Family Guardian')
   const [tab, setTab] = useState<TabMode>('text')
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -190,6 +195,19 @@ export default function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGuardianOpen(true)}
+              title="Pair Family Guardian (Metadata-Only Alerts)"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                guardianToken
+                  ? 'border-emerald-400 bg-emerald-600/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{guardianToken ? 'Guardian On' : 'Guardian'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setElderView((v) => !v)}
@@ -456,6 +474,25 @@ export default function App() {
 
         {result && <VerdictDashboard result={result} ui={ui} elderView={elderView} />}
       </main>
+
+      <GuardianPairingModal
+        open={guardianOpen}
+        onClose={() => setGuardianOpen(false)}
+        isPaired={Boolean(guardianToken)}
+        guardianLabel={guardianLabel}
+        onPaired={(token, label) => {
+          localStorage.setItem('kavach_guardian_token', token)
+          localStorage.setItem('kavach_guardian_label', label)
+          setGuardianToken(token)
+          setGuardianLabel(label)
+        }}
+        onUnpair={() => {
+          localStorage.removeItem('kavach_guardian_token')
+          localStorage.removeItem('kavach_guardian_label')
+          setGuardianToken('')
+          setGuardianLabel('Family Guardian')
+        }}
+      />
 
       {/* Fullscreen High-Contrast Live Call Guard Alert Overlay */}
       {liveCall.alert?.alert_level === 'CRITICAL' && (

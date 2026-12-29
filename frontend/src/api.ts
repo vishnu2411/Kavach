@@ -103,3 +103,37 @@ export async function fetchSpeechAudio(text: string, language: string): Promise<
   }
   return res.blob()
 }
+
+export async function pairGuardian(
+  webhookUrl: string,
+  guardianLabel: string,
+): Promise<{ guardian_token: string; privacy_notice: string }> {
+  const res = await fetch('/api/v1/guardian/pair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ webhook_url: webhookUrl, guardian_label: guardianLabel }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.detail || 'Guardian pairing failed')
+  }
+  return res.json()
+}
+
+export async function notifyGuardian(
+  guardianToken: string,
+  verdict: string,
+  matchedPatternId: string,
+): Promise<{ sent: boolean }> {
+  const res = await fetch('/api/v1/guardian/notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      guardian_token: guardianToken,
+      verdict,
+      matched_pattern_id: matchedPatternId,
+    }),
+  })
+  if (!res.ok) return { sent: false }
+  return res.json()
+}
