@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.core.official_alternatives import OfficialAlternativeCard
-from app.schemas.pipeline import CheckResult, JudgeResult, RagContext, ReadResult
+from app.schemas.pipeline import CheckResult, IncidentKit, JudgeResult, RagContext, ReadResult
 
 
 VerdictType = Literal["SCAM", "SUSPICIOUS", "SAFE"]
@@ -193,6 +193,10 @@ class KavachVerdict(BaseModel):
     official_alternative: OfficialAlternativeCard | None = Field(
         default=None,
         description="Zero-trust Official Alternative Card with verified safe portals/helplines.",
+    )
+    incident_kit: IncidentKit | None = Field(
+        default=None,
+        description="Smart post-verdict routing kit (1930/NCRP + RBI 5-day rules vs. Sanchar Saathi Chakshu/TAFCOP).",
     )
     ncrp_draft: Ncrp1930Draft
     pipeline_mode: Literal["live_agent", "fallback_rules"] = Field(

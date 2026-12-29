@@ -12,9 +12,11 @@ from fastapi.responses import StreamingResponse
 
 from app.core.official_alternatives import get_official_alternative
 from app.models.schemas import InputModality, KavachVerdict
+from app.schemas.pipeline import CheckResult, IncidentKit, IncidentLossStatus, ReadResult
 from app.services.agent_judge import judge_with_antigravity
 from app.services.audio_service import validate_audio_bytes
 from app.services.check_rules import run_check_rules
+from app.services.incident_kit import build_incident_kit
 from app.services.judge_service import run_judge_step
 from app.services.rag_retriever import retrieve_contrastive
 from app.services.read_service import (
@@ -103,6 +105,16 @@ async def analyze_message(
                 judge_res.matched_pattern_id,
                 check_res.candidate_pattern_tags,
             )
+            verdict.incident_kit = build_incident_kit(
+                read_res=read_res,
+                check_res=check_res,
+                matched_pattern_id=judge_res.matched_pattern_id,
+                loss_status=(
+                    IncidentLossStatus.MONEY_LOST_OR_OTP_SHARED
+                    if already_paid
+                    else IncidentLossStatus.ATTEMPT_ONLY
+                ),
+            )
         return verdict
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -186,6 +198,16 @@ async def analyze_message_stream(
                     verdict.official_alternative = get_official_alternative(
                         judge_res.matched_pattern_id,
                         check_res.candidate_pattern_tags,
+                    )
+                    verdict.incident_kit = build_incident_kit(
+                        read_res=read_res,
+                        check_res=check_res,
+                        matched_pattern_id=judge_res.matched_pattern_id,
+                        loss_status=(
+                            IncidentLossStatus.MONEY_LOST_OR_OTP_SHARED
+                            if already_paid
+                            else IncidentLossStatus.ATTEMPT_ONLY
+                        ),
                     )
                 await queue.put(("step", {"step": "judge", "status": "done", "message": f"Verdict ready: {verdict.verdict}"}))
                 await queue.put(("result", verdict.model_dump()))
@@ -305,6 +327,16 @@ async def analyze_thread(
                 judge_res.matched_pattern_id,
                 check_res.candidate_pattern_tags,
             )
+            verdict.incident_kit = build_incident_kit(
+                read_res=read_res,
+                check_res=check_res,
+                matched_pattern_id=judge_res.matched_pattern_id,
+                loss_status=(
+                    IncidentLossStatus.MONEY_LOST_OR_OTP_SHARED
+                    if already_paid
+                    else IncidentLossStatus.ATTEMPT_ONLY
+                ),
+            )
         return verdict
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -312,6 +344,27 @@ async def analyze_thread(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         image_buffers.clear()
+
+
+from pydantic import BaseModel as _BaseModel
+
+
+class IncidentKitRequest(_BaseModel):
+    read_result: ReadResult
+    check_result: CheckResult | None = None
+    matched_pattern_id: str = "other_scam"
+    loss_status: IncidentLossStatus = IncidentLossStatus.ATTEMPT_ONLY
+
+
+@router.post("/incident-kit", response_model=IncidentKit)
+async def generate_incident_kit(req: IncidentKitRequest) -> IncidentKit:
+    """Dynamically re-route an IncidentKit when the user toggles Yes/No on loss triage (0 LLM calls)."""
+    return build_incident_kit(
+        read_res=req.read_result,
+        check_res=req.check_result,
+        matched_pattern_id=req.matched_pattern_id,
+        loss_status=req.loss_status,
+    )
 
 
 ws_router = APIRouter(tags=["live-call"])

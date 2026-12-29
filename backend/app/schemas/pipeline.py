@@ -254,55 +254,75 @@ class JudgeResult(BaseModel):
     action_steps_user_language: list[str] = Field(default_factory=list, max_length=5)
 
 
-class JudgeVerdict(str, Enum):
-    SCAM = "SCAM"
-    SUSPICIOUS = "SUSPICIOUS"
-    SAFE = "SAFE"
+class IncidentLossStatus(str, Enum):
+    UNKNOWN = "UNKNOWN"
+    ATTEMPT_ONLY = "ATTEMPT_ONLY"
+    MONEY_LOST_OR_OTP_SHARED = "MONEY_LOST_OR_OTP_SHARED"
 
 
-class RagExample(BaseModel):
-    """A single retrieved pool-split neighbor (zero dev/test leakage)."""
+class BankFreezeContact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bank_name: str
+    toll_free: str
+    freeze_steps: str
+    official_portal: str
+
+
+class ChakshuPacket(BaseModel):
+    """Pre-filled Sanchar Saathi Chakshu & optional TAFCOP reporting kit (Branch A: Attempt Only)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    id: str
-    label: str
-    pattern_id: str
-    language: str
-    script: str
-    channel: str
-    text: str
-    similarity: float = Field(ge=-1.0, le=1.0)
-
-
-class RagContext(BaseModel):
-    """Dual-bucket contrastive retrieval context (top_scam + top_safe)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    top_scam: list[RagExample] = Field(default_factory=list)
-    top_safe: list[RagExample] = Field(default_factory=list)
-    retrieval_mode: str = Field(default="embedding", description="'embedding' or 'lexical_fallback'")
-
-
-class JudgeResult(BaseModel):
-    """Step 3 (Judge) structured verdict grounded in pool RAG and asymmetric calibration."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    verdict: JudgeVerdict
-    confidence: float = Field(ge=0.0, le=1.0)
-    scam_risk_score: float = Field(
-        ge=0.0,
-        le=1.0,
-        description="Continuous scam probability (0.0-1.0) used for asymmetric threshold calibration.",
+    portal_name: str = Field(default="Sanchar Saathi — Chakshu (DoT)")
+    portal_url: str = Field(default="https://sancharsaathi.gov.in")
+    communication_medium: str = Field(description="Call, SMS, or WhatsApp")
+    suspect_numbers: list[str] = Field(default_factory=list)
+    suspect_urls: list[str] = Field(default_factory=list)
+    suspect_upi_ids: list[str] = Field(default_factory=list)
+    screenshot_reminder: str = Field(
+        default="Attach the original SMS/WhatsApp screenshot showing the sender number/header and timestamp."
     )
-    matched_pattern_id: str = Field(
-        max_length=64,
-        description="Canonical pattern_id from app.core.pattern_library or 'safe_legitimate'.",
+    incident_summary: str
+    show_tafcop: bool = Field(
+        default=False,
+        description="True when fake-SIM / Aadhaar misuse threat is detected (routes user to TAFCOP).",
     )
-    cited_pattern_name: str = Field(max_length=140)
-    reason_english: str = Field(max_length=600)
-    reason_user_language: str = Field(max_length=600)
-    action_steps_user_language: list[str] = Field(default_factory=list, max_length=5)
+    tafcop_note: str = Field(
+        default=(
+            "Worried about a fake SIM on your Aadhaar? Log in to Sanchar Saathi TAFCOP "
+            "(sancharsaathi.gov.in) with OTP to view every mobile number issued in your name "
+            "and report 'This is not my number'."
+        )
+    )
+
+
+class GoldenHourPacket(BaseModel):
+    """Golden-Hour 1930 / NCRP Emergency Kit + RBI 5-Calendar-Day Rules (Branch B: Loss/Compromise)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    helpline_number: str = Field(default="1930")
+    ncrp_portal_url: str = Field(default="https://cybercrime.gov.in")
+    ncrp_category: str
+    ncrp_sub_category: str
+    rbi_5_day_rule_headline: str = Field(
+        default="RBI 5-Calendar-Day Dual-Reporting Rule (Effective 1 January 2027)"
+    )
+    rbi_5_day_checklist: list[str] = Field(default_factory=list)
+    containment_steps: list[str] = Field(default_factory=list)
+    bank_contacts: list[BankFreezeContact] = Field(default_factory=list)
+    copyable_ncrp_packet: str
+
+
+class IncidentKit(BaseModel):
+    """Smart post-verdict grievance routing kit (ephemeral, never stored on backend)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    loss_status: IncidentLossStatus
+    primary_route: str = Field(description="'CHAKSHU_SAATHI' or 'GOLDEN_HOUR_1930'")
+    matched_pattern_id: str
+    chakshu: ChakshuPacket
+    golden_hour: GoldenHourPacket
 
