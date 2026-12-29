@@ -1,6 +1,9 @@
 # Kavach — AI Scam & Spam Protection Agent for India
 
-**Kavach** ("shield") is a privacy-first AI agent that detects scam and spam messages across **English and multiple Indian languages** (Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, plus code-mixed Hinglish & Tenglish) and proactively responds according to the **RBI BE(A)WARE Guidelines** (`BEAWARE07032022.pdf`).
+> **Live Demo (Google Cloud Run — `asia-south1`):** https://kavach-983582119402.asia-south1.run.app  
+> **API Docs:** https://kavach-983582119402.asia-south1.run.app/docs
+
+**Kavach** ("shield") is a privacy-first AI agent that detects scam and spam messages across **English and multiple Indian languages** (Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, plus code-mixed Hinglish & Tenglish) and proactively responds according to the **RBI BE(A)WARE Guidelines** (`BEAWARE07032022.pdf`) and **RBI 5-Calendar-Day Fraud Liability Rules (effective 1 January 2027)**.
 
 ## Architecture (Three Checks, One Answer)
 
@@ -37,3 +40,28 @@ npm run dev
 ```
 
 Open `http://localhost:5173`.
+
+### 3. Run Locally with Docker
+
+```bash
+docker build -t kavach .
+docker run -p 8080:8080 -e GEMINI_API_KEY="YOUR_GEMINI_API_KEY" kavach
+```
+
+Open `http://localhost:8080`.
+
+### 4. Build & Deploy to Google Cloud Run
+
+```bash
+gcloud run deploy kavach \
+  --source . \
+  --project YOUR_GCP_PROJECT_ID \
+  --region asia-south1 \
+  --no-invoker-iam-check \
+  --memory 2Gi \
+  --cpu 2 \
+  --timeout 300 \
+  --set-env-vars "GEMINI_API_KEY=YOUR_GEMINI_API_KEY"
+```
+
+*(Replace `YOUR_GCP_PROJECT_ID` and `YOUR_GEMINI_API_KEY` with your own Google Cloud Project ID and Google AI Studio API key. If `GEMINI_API_KEY` is omitted, Kavach still runs in deterministic RBI BE(A)WARE rule-engine mode.)*
