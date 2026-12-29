@@ -198,6 +198,29 @@ export default function App() {
         const verdict = await analyzeMessageStream(formData, (ev) => {
           setSteps((prev) => ({ ...prev, [ev.step]: ev }))
         })
+        setSteps((prev) => ({
+          read:
+            prev.read.status === 'done'
+              ? prev.read
+              : {
+                  step: 'read',
+                  status: 'done',
+                  message: `Detected ${verdict.extracted.detected_language}; extracted entities.`,
+                },
+          check:
+            prev.check.status === 'done'
+              ? prev.check
+              : {
+                  step: 'check',
+                  status: 'done',
+                  message: `RBI BE(A)WARE rule check complete (${verdict.rule_result.flags.length} flags).`,
+                },
+          judge: {
+            step: 'judge',
+            status: 'done',
+            message: `Verdict ready: ${verdict.verdict}`,
+          },
+        }))
         setResult(verdict)
       }
     } catch (err) {
