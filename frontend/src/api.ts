@@ -67,6 +67,24 @@ export async function analyzeMessageStream(
   return finalVerdict
 }
 
+export async function analyzeThread(formData: FormData): Promise<KavachVerdict> {
+  const res = await fetch('/api/v1/analyze/thread', {
+    method: 'POST',
+    body: formData,
+  })
+  if (!res.ok) {
+    let detail = `Thread analysis failed (${res.status})`
+    try {
+      const err = await res.json()
+      if (err?.detail) detail = err.detail
+    } catch {
+      // ignore
+    }
+    throw new Error(detail)
+  }
+  return res.json()
+}
+
 export async function fetchSpeechAudio(text: string, language: string): Promise<Blob> {
   const res = await fetch('/api/v1/speak', {
     method: 'POST',

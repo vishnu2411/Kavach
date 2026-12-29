@@ -144,6 +144,21 @@ export function VerdictDashboard({ result, ui }: Props) {
           {result.voice_script}
         </p>
         {audioNote && <p className="mt-2 text-xs text-amber-300/90">{audioNote}</p>}
+
+        {result.read_result?.decoded_qrs && result.read_result.decoded_qrs.length > 0 && (
+          <div className="mt-4 rounded-xl border border-red-500/50 bg-red-950/50 p-4 text-sm text-red-100 space-y-1">
+            <p className="font-bold text-red-300">
+              Decoded QR Code Warning — Scanning a QR code sends money; it never receives money.
+            </p>
+            {result.read_result.decoded_qrs.map((qr, i) => (
+              <p key={i} className="text-xs font-mono text-red-200">
+                {qr.is_upi_pay
+                  ? `UPI Payee: ${qr.payee_vpa || 'unknown'}${qr.amount ? ` | Pre-filled Amount: ₹${qr.amount}` : ''}${qr.payee_name ? ` | Name: ${qr.payee_name}` : ''}`
+                  : `Decoded QR Payload: ${qr.raw_payload}`}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Two-Column Details: Why + Proactive RBI Response */}

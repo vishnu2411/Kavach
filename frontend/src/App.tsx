@@ -7,24 +7,31 @@ import {
   Lock,
   MessageSquareText,
   Mic,
+  PhoneCall,
+  Radio,
   Shield,
+  ShieldAlert,
   Square,
   Upload,
+  X,
 } from 'lucide-react'
-import { analyzeMessageStream, fetchHealth } from './api'
+import { analyzeMessageStream, analyzeThread, fetchHealth } from './api'
 import { VerdictDashboard } from './components/VerdictDashboard'
+import { useLiveCallGuard } from './hooks/useLiveCallGuard'
 import { getUiStrings, LANGUAGES, SAMPLE_MESSAGES } from './i18n'
 import type { HealthStatus, KavachVerdict, StepEvent } from './types'
 
-type TabMode = 'text' | 'image' | 'audio'
+type TabMode = 'text' | 'image' | 'audio' | 'live_call'
 
 export default function App() {
   const [lang, setLang] = useState('en')
   const [tab, setTab] = useState<TabMode>('text')
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [screenshots, setScreenshots] = useState<File[]>([])
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [alreadyPaid, setAlreadyPaid] = useState(false)
+  const liveCall = useLiveCallGuard()
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -88,6 +95,13 @@ export default function App() {
     }
   }
 
+  function handleScreenshotsSelect(selectedList: FileList | null) {
+    if (!selectedList) return
+    const next = Array.from(selectedList).slice(0, 5)
+    setScreenshots(next)
+    handleFileSelect(next[0] ?? null)
+  }
+
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -97,16 +111,14 @@ export default function App() {
       setError('Please paste an SMS, WhatsApp message, or payment link to check.')
       return
     }
-    if ((tab === 'image' || tab === 'audio') && !file) {
-      setError(`Please upload a ${tab === 'image' ? 'screenshot' : 'voice note'} first.`)
+    if (tab === 'image' && screenshots.length === 0) {
+      setError('Please upload 1 to 5 screenshots first.')
       return
     }
-
-    const formData = new FormData()
-    formData.append('response_language', lang)
-    formData.append('already_paid', String(alreadyPaid))
-    if (text.trim()) formData.append('text', text.trim())
-    if (file && tab !== 'text') formData.append('file', file)
+    if (tab === 'audio' && !file) {
+      setError('Please upload or record a voice note first.')
+      return
+    }
 
     setLoading(true)
     setSteps({
@@ -116,10 +128,32 @@ export default function App() {
     })
 
     try {
-      const verdict = await analyzeMessageStream(formData, (ev) => {
-        setSteps((prev) => ({ ...prev, [ev.step]: ev }))
-      })
-      setResult(verdict)
+      if (tab === 'image' && screenshots.length > 1) {
+        const threadData = new FormData()
+        threadData.append('response_language', lang)
+        threadData.append('already_paid', String(alreadyPaid))
+        screenshots.forEach((img) => threadData.append('files', img))
+        if (text.trim()) threadData.append('messages', text.trim())
+        const verdict = await analyzeThread(threadData)
+        setSteps({
+          read: { step: 'read', status: 'done', message: `Analyzed ${screenshots.length} chronological screenshots.` },
+          check: { step: 'check', status: 'done', message: 'QR & multi-turn escalation rules complete.' },
+          judge: { step: 'judge', status: 'done', message: `Verdict ready: ${verdict.verdict}` },
+        })
+        setResult(verdict)
+      } else {
+        const formData = new FormData()
+        formData.append('response_language', lang)
+        formData.append('already_paid', String(alreadyPaid))
+        if (text.trim()) formData.append('text', text.trim())
+        if (tab === 'image' && screenshots[0]) formData.append('file', screenshots[0])
+        if (tab === 'audio' && file) formData.append('file', file)
+
+        const verdict = await analyzeMessageStream(formData, (ev) => {
+          setSteps((prev) => ({ ...prev, [ev.step]: ev }))
+        })
+        setResult(verdict)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
@@ -188,12 +222,13 @@ export default function App() {
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-white">{ui.forwardTitle}</h2>
-            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+            <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-950 p-1">
               {(
                 [
                   { id: 'text', label: ui.tabText, icon: MessageSquareText },
-                  { id: 'image', label: ui.tabScreenshot, icon: FileImage },
+                  { id: 'image', label: `${ui.tabScreenshot} (1-5)`, icon: FileImage },
                   { id: 'audio', label: ui.tabAudio, icon: Mic },
+                  { id: 'live_call', label: 'Live Call Guard', icon: Radio },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon
@@ -248,14 +283,19 @@ export default function App() {
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-8 text-center transition hover:border-amber-400">
               <Upload className="mb-2 h-8 w-8 text-amber-400" />
               <p className="text-sm font-medium text-white">
-                {file ? file.name : 'Click to upload WhatsApp, SMS, or UPI screenshot (PNG/JPG/WEBP)'}
+                {screenshots.length > 0
+                  ? `${screenshots.length} screenshot(s) selected: ${screenshots.map((s, i) => `${i + 1}. ${s.name}`).join(', ')}`
+                  : 'Click to upload 1–5 chronological screenshots (WhatsApp, SMS, UPI QR)'}
               </p>
-              <p className="mt-1 text-xs text-slate-400">Processed strictly in RAM — never saved to disk</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Decodes embedded UPI QR codes automatically · Processed strictly in RAM
+              </p>
               <input
                 type="file"
+                multiple
                 accept="image/png,image/jpeg,image/webp"
                 className="hidden"
-                onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
+                onChange={(e) => handleScreenshotsSelect(e.target.files)}
               />
               {previewUrl && (
                 <img
@@ -265,6 +305,34 @@ export default function App() {
                 />
               )}
             </label>
+          )}
+
+          {tab === 'live_call' && (
+            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-amber-500/40 bg-slate-950/70 p-8 text-center">
+              <PhoneCall className={`h-9 w-9 ${liveCall.listening ? 'animate-pulse text-red-400' : 'text-amber-400'}`} />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-white">Speakerphone Guard (Live Call Protection)</p>
+                <p className="text-xs text-slate-400 max-w-md">
+                  Put a suspicious call on speakerphone and tap Listen. Kavach screens rolling 10-second audio windows strictly in RAM and alerts immediately on Digital Arrest, OTP, or AnyDesk cues.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={liveCall.listening ? liveCall.stop : liveCall.start}
+                className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition ${
+                  liveCall.listening
+                    ? 'bg-red-600 text-white hover:bg-red-500'
+                    : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                }`}
+              >
+                {liveCall.listening ? <Square className="h-4 w-4" /> : <Radio className="h-4 w-4" />}
+                {liveCall.listening ? 'Stop Listening' : 'Start Speakerphone Guard'}
+              </button>
+              {liveCall.alert && (
+                <p className="text-xs font-medium text-amber-300">{liveCall.alert.banner_text}</p>
+              )}
+              {liveCall.error && <p className="text-xs text-red-400">{liveCall.error}</p>}
+            </div>
           )}
 
           {tab === 'audio' && (
@@ -364,6 +432,30 @@ export default function App() {
 
         {result && <VerdictDashboard result={result} ui={ui} />}
       </main>
+
+      {/* Fullscreen High-Contrast Live Call Guard Alert Overlay */}
+      {liveCall.alert?.alert_level === 'CRITICAL' && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-red-900/95 p-6 text-center text-white backdrop-blur-sm">
+          <ShieldAlert className="mb-4 h-20 w-20 animate-bounce text-amber-300" />
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-5xl">
+            {liveCall.alert.banner_text}
+          </h2>
+          <p className="mt-4 max-w-lg text-base text-red-100">
+            Disconnect the call immediately. Do NOT share any OTP, UPI PIN, install AnyDesk, or transfer money. Call 1930 if needed.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              liveCall.stop()
+              liveCall.dismissAlert()
+            }}
+            className="mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-bold text-red-900 shadow-xl hover:bg-red-50"
+          >
+            <X className="h-5 w-5" />
+            I Hung Up — Dismiss Alert
+          </button>
+        </div>
+      )}
     </div>
   )
 }

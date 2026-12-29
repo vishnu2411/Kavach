@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import json
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 
 from app.models.schemas import InputModality, KavachVerdict
@@ -292,3 +293,103 @@ async def analyze_thread(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         image_buffers.clear()
+
+
+ws_router = APIRouter(tags=["live-call"])
+
+
+def _classify_live_call_alert(check_res) -> dict[str, object]:
+    codes = {f.code for f in check_res.flags}
+    if codes.intersection({"AUTHORITY_IMPERSONATION_COERCION", "VOCAL_COERCION_CUE", "SECRECY_ISOLATION_DEMAND"}):
+        return {
+            "alert_level": "CRITICAL",
+            "matched_pattern_id": "digital_arrest",
+            "banner_text": "HANG UP NOW — Fake Police / Digital Arrest Scam",
+            "flags": [f.code for f in check_res.flags],
+        }
+    if "REMOTE_ACCESS_APP_TRAP" in codes:
+        return {
+            "alert_level": "CRITICAL",
+            "matched_pattern_id": "fake_customer_care",
+            "banner_text": "HANG UP NOW — Remote Access (AnyDesk/TeamViewer) Scam",
+            "flags": [f.code for f in check_res.flags],
+        }
+    if "OTP_OR_PIN_SOLICITATION" in codes or "UPI_COLLECT_OR_QR_TRAP" in codes:
+        return {
+            "alert_level": "CRITICAL",
+            "matched_pattern_id": "otp_request",
+            "banner_text": "HANG UP NOW — Never Share OTP or UPI PIN on a Call",
+            "flags": [f.code for f in check_res.flags],
+        }
+    if check_res.high_severity_triggered:
+        return {
+            "alert_level": "WARNING",
+            "matched_pattern_id": "other_scam",
+            "banner_text": "CAUTION — Suspicious Scam Signals Detected on This Call",
+            "flags": [f.code for f in check_res.flags],
+        }
+    return {
+        "alert_level": "CLEAR",
+        "matched_pattern_id": "safe_legitimate",
+        "banner_text": "Listening on speakerphone — no scam cues detected yet.",
+        "flags": [],
+    }
+
+
+@ws_router.websocket("/ws/live-call")
+async def live_call_guard_ws(websocket: WebSocket) -> None:
+    """
+    Speakerphone Guard WebSocket:
+    Maintains ONLY a transient 2-chunk sliding window strictly in RAM and clears it on disconnect.
+    Accepts binary audio chunks (WebM/Opus) or JSON `{"transcript": "..."}` frames.
+    """
+    await websocket.accept()
+    rolling_transcripts: deque[str] = deque(maxlen=2)
+    rolling_audio: deque[bytes] = deque(maxlen=2)
+    try:
+        while True:
+            msg = await websocket.receive()
+            if msg.get("type") == "websocket.disconnect":
+                break
+
+            chunk_text = ""
+            chunk_bytes = msg.get("bytes")
+            raw_text = msg.get("text")
+
+            if raw_text:
+                try:
+                    parsed = json.loads(raw_text)
+                    chunk_text = str(parsed.get("transcript", "")).strip()
+                except Exception:
+                    chunk_text = raw_text.strip()
+                if chunk_text:
+                    rolling_transcripts.append(chunk_text)
+                    combined = " ".join(rolling_transcripts)
+                    read_res, _ = await run_read_step(text=combined, modality="text")
+                    check_res = run_check_rules(read_res)
+                    await websocket.send_json(_classify_live_call_alert(check_res))
+            elif chunk_bytes:
+                rolling_audio.append(chunk_bytes)
+                try:
+                    read_res, _ = await run_read_step(
+                        text=" ".join(rolling_transcripts),
+                        file_bytes=chunk_bytes,
+                        mime_type="audio/webm",
+                        modality="audio",
+                    )
+                    if read_res.raw_text:
+                        rolling_transcripts.append(read_res.raw_text)
+                    check_res = run_check_rules(read_res)
+                    await websocket.send_json(_classify_live_call_alert(check_res))
+                except RuntimeError:
+                    await websocket.send_json({
+                        "alert_level": "CLEAR",
+                        "matched_pattern_id": "safe_legitimate",
+                        "banner_text": "Audio chunk received (configure GEMINI_API_KEY for live audio transcription).",
+                        "flags": [],
+                    })
+    except WebSocketDisconnect:
+        pass
+    finally:
+        rolling_transcripts.clear()
+        rolling_audio.clear()

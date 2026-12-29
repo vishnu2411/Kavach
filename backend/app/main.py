@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.analyze import router as analyze_router
+from app.api.analyze import router as analyze_router, ws_router
 from app.config import get_settings
 from app.models.schemas import ScamPattern, SpeakRequest
 from app.services.pattern_library import load_scam_patterns
@@ -41,6 +41,7 @@ async def add_privacy_headers(request, call_next):
 
 
 app.include_router(analyze_router)
+app.include_router(ws_router)
 
 
 @app.get("/api/v1/health")

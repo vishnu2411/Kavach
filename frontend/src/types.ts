@@ -64,6 +64,30 @@ export interface Ncrp1930Draft {
   rbi_zero_liability_note: string
 }
 
+export interface DecodedQR {
+  raw_payload: string
+  is_upi_pay: boolean
+  payee_vpa: string
+  payee_name: string
+  amount: string
+  currency: string
+  note: string
+}
+
+export interface ReadResultSummary {
+  contains_qr_code?: boolean
+  decoded_qrs?: DecodedQR[]
+  escalation_arc_detected?: boolean
+  platform_migration_detected?: boolean
+}
+
+export interface LiveCallAlert {
+  alert_level: 'CLEAR' | 'WARNING' | 'CRITICAL'
+  matched_pattern_id: string
+  banner_text: string
+  flags: string[]
+}
+
 export interface KavachVerdict {
   verdict: VerdictType
   confidence: number
@@ -73,6 +97,7 @@ export interface KavachVerdict {
   voice_script: string
   extracted: ExtractedMessage
   rule_result: RuleEngineResult
+  read_result?: ReadResultSummary | null
   matched_patterns: MatchedPattern[]
   proactive_response: RbiProactiveResponse
   ncrp_draft: Ncrp1930Draft
