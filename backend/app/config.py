@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: str = ""
+    sarvam_api_key: str = ""
+    google_cloud_tts_api_key: str = ""
     google_genai_use_enterprise: bool = False
 
     kavach_reader_model: str = "gemini-3.8-flash"

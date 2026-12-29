@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, Field
 
+from app.core.official_alternatives import OfficialAlternativeCard
 from app.schemas.pipeline import CheckResult, JudgeResult, RagContext, ReadResult
 
 
@@ -189,6 +190,10 @@ class KavachVerdict(BaseModel):
     )
     matched_patterns: list[MatchedPattern] = Field(default_factory=list)
     proactive_response: RbiProactiveResponse
+    official_alternative: OfficialAlternativeCard | None = Field(
+        default=None,
+        description="Zero-trust Official Alternative Card with verified safe portals/helplines.",
+    )
     ncrp_draft: Ncrp1930Draft
     pipeline_mode: Literal["live_agent", "fallback_rules"] = Field(
         default="live_agent",

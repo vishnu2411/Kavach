@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.analyze import router as analyze_router, ws_router
+from app.api.tts import router as tts_router
 from app.config import get_settings
-from app.models.schemas import ScamPattern, SpeakRequest
+from app.models.schemas import ScamPattern
 from app.services.pattern_library import load_scam_patterns
-from app.services.tts import synthesize_speech
 
 settings = get_settings()
 
@@ -42,6 +42,7 @@ async def add_privacy_headers(request, call_next):
 
 app.include_router(analyze_router)
 app.include_router(ws_router)
+app.include_router(tts_router)
 
 
 @app.get("/api/v1/health")
@@ -70,15 +71,3 @@ async def health_check() -> dict[str, object]:
 async def list_rbi_patterns() -> list[ScamPattern]:
     """Return the curated RBI BE(A)WARE scam pattern library."""
     return load_scam_patterns()
-
-
-@app.post("/api/v1/speak")
-async def speak_verdict(req: SpeakRequest) -> Response:
-    """Synthesize spoken explanation in Telugu, Hindi, English, or other Indian languages in memory."""
-    try:
-        audio_bytes, media_type = await synthesize_speech(req.text, req.language)
-        return Response(content=audio_bytes, media_type=media_type)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"TTS synthesis failed: {exc}") from exc

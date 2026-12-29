@@ -10,6 +10,7 @@ from collections.abc import AsyncGenerator
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 
+from app.core.official_alternatives import get_official_alternative
 from app.models.schemas import InputModality, KavachVerdict
 from app.services.agent_judge import judge_with_antigravity
 from app.services.audio_service import validate_audio_bytes
@@ -51,10 +52,12 @@ def _infer_modality(text: str, file: UploadFile | None) -> tuple[InputModality, 
 async def analyze_message(
     text: str = Form(default=""),
     response_language: str = Form(default="en"),
+    preferred_output_language: str | None = Form(default=None),
     already_paid: bool = Form(default=False),
     file: UploadFile | None = File(default=None),
 ) -> KavachVerdict:
     """Run the hardened 3-step Kavach pipeline (Read -> Check -> Judge) strictly in memory."""
+    target_lang = (preferred_output_language or response_language or "en").strip().lower()
     if not text.strip() and file is None:
         raise HTTPException(status_code=400, detail="Provide SMS/chat text, a link, a screenshot, or a voice note.")
 
@@ -80,22 +83,26 @@ async def analyze_message(
             read_res,
             check_res,
             rag_ctx,
-            response_language=response_language,
+            response_language=target_lang,
         )
         extracted = read_result_to_extracted_message(read_res, modality=modality)
 
         verdict = await judge_with_antigravity(
             extracted=extracted,
-            response_language=response_language,
+            response_language=target_lang,
             read_result=read_res,
             check_result=check_res,
         )
         verdict.rag_context = rag_ctx
         verdict.judge_result = judge_res
-        # Enforce calibrated JudgeResult verdict if stricter than Antigravity's
         rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
         if rank[judge_res.verdict.value] > rank[verdict.verdict]:
             verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+        if verdict.verdict != "SAFE":
+            verdict.official_alternative = get_official_alternative(
+                judge_res.matched_pattern_id,
+                check_res.candidate_pattern_tags,
+            )
         return verdict
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -109,10 +116,12 @@ async def analyze_message(
 async def analyze_message_stream(
     text: str = Form(default=""),
     response_language: str = Form(default="en"),
+    preferred_output_language: str | None = Form(default=None),
     already_paid: bool = Form(default=False),
     file: UploadFile | None = File(default=None),
 ) -> StreamingResponse:
     """Stream live pipeline step progress (Read -> Check -> Judge) via Server-Sent Events (SSE)."""
+    target_lang = (preferred_output_language or response_language or "en").strip().lower()
     if not text.strip() and file is None:
         raise HTTPException(status_code=400, detail="Provide SMS/chat text, a link, a screenshot, or a voice note.")
 
@@ -157,13 +166,13 @@ async def analyze_message_stream(
                     read_res,
                     check_res,
                     rag_ctx,
-                    response_language=response_language,
+                    response_language=target_lang,
                 )
                 extracted = read_result_to_extracted_message(read_res, modality=modality)
 
                 verdict = await judge_with_antigravity(
                     extracted=extracted,
-                    response_language=response_language,
+                    response_language=target_lang,
                     on_step=push_step,
                     read_result=read_res,
                     check_result=check_res,
@@ -173,6 +182,11 @@ async def analyze_message_stream(
                 rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
                 if rank[judge_res.verdict.value] > rank[verdict.verdict]:
                     verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+                if verdict.verdict != "SAFE":
+                    verdict.official_alternative = get_official_alternative(
+                        judge_res.matched_pattern_id,
+                        check_res.candidate_pattern_tags,
+                    )
                 await queue.put(("step", {"step": "judge", "status": "done", "message": f"Verdict ready: {verdict.verdict}"}))
                 await queue.put(("result", verdict.model_dump()))
             except Exception as exc:
@@ -286,6 +300,11 @@ async def analyze_thread(
         rank = {"SAFE": 0, "SUSPICIOUS": 1, "SCAM": 2}
         if rank[judge_res.verdict.value] > rank[verdict.verdict]:
             verdict.verdict = judge_res.verdict.value  # type: ignore[assignment]
+        if verdict.verdict != "SAFE":
+            verdict.official_alternative = get_official_alternative(
+                judge_res.matched_pattern_id,
+                check_res.candidate_pattern_tags,
+            )
         return verdict
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
