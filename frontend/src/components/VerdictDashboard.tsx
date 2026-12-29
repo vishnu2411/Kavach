@@ -10,8 +10,11 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { UiStrings } from '../i18n'
-import type { KavachVerdict } from '../types'
+import type { IncidentLossStatus, KavachVerdict } from '../types'
 import { AudioExplainerBar } from './AudioExplainerBar'
+import { ChakshuTafcopKit } from './ChakshuTafcopKit'
+import { GoldenHourEmergencyKit } from './GoldenHourEmergencyKit'
+import { LossTriagePrompt } from './LossTriagePrompt'
 import { OfficialAlternativeCard } from './OfficialAlternativeCard'
 
 interface Props {
@@ -55,6 +58,10 @@ const VERDICT_STYLES = {
 
 export function VerdictDashboard({ result, ui, elderView = false }: Props) {
   const [copied, setCopied] = useState(false)
+  const [lossStatus, setLossStatus] = useState<IncidentLossStatus>(
+    result.incident_kit?.loss_status ??
+      (result.extracted.already_paid ? 'MONEY_LOST_OR_OTP_SHARED' : 'ATTEMPT_ONLY'),
+  )
 
   const style = VERDICT_STYLES[result.verdict]
   const VerdictIcon = style.icon
@@ -276,53 +283,64 @@ export function VerdictDashboard({ result, ui, elderView = false }: Props) {
         </div>
       )}
 
-      {/* Pre-filled 1930 & cybercrime.gov.in Complaint */}
-      <div className="rounded-2xl border border-slate-700 bg-slate-900/90 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-white">{ui.ncrpTitle}</h3>
-            <p className="text-xs text-slate-400">
-              {result.ncrp_draft.incident_category} · {result.ncrp_draft.incident_sub_category}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="tel:1930"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
-            >
-              <PhoneCall className="h-3.5 w-3.5" />
-              Call 1930
-            </a>
-            <a
-              href={result.ncrp_draft.portal_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
-            >
-              cybercrime.gov.in
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={handleCopyDraft}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              {copied ? ui.copied : ui.copyDraft}
-            </button>
-          </div>
+      {/* Smart Post-Verdict Routing Kit (1930 + RBI 5-day vs. Sanchar Saathi Chakshu + TAFCOP) */}
+      {result.incident_kit && result.verdict !== 'SAFE' ? (
+        <div className="space-y-4">
+          <LossTriagePrompt status={lossStatus} onChange={setLossStatus} />
+          {lossStatus === 'MONEY_LOST_OR_OTP_SHARED' ? (
+            <GoldenHourEmergencyKit packet={result.incident_kit.golden_hour} />
+          ) : (
+            <ChakshuTafcopKit packet={result.incident_kit.chakshu} />
+          )}
         </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-700 bg-slate-900/90 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-white">{ui.ncrpTitle}</h3>
+              <p className="text-xs text-slate-400">
+                {result.ncrp_draft.incident_category} · {result.ncrp_draft.incident_sub_category}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="tel:1930"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+                Call 1930
+              </a>
+              <a
+                href={result.ncrp_draft.portal_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+              >
+                cybercrime.gov.in
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyDraft}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {copied ? ui.copied : ui.copyDraft}
+              </button>
+            </div>
+          </div>
 
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-200">
-          {result.ncrp_draft.urgency_banner}
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+            {result.ncrp_draft.urgency_banner}
+          </div>
+
+          <pre className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200">
+            {result.ncrp_draft.complaint_narrative}
+          </pre>
+
+          <p className="text-xs text-slate-400">{result.ncrp_draft.rbi_zero_liability_note}</p>
         </div>
-
-        <pre className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200">
-          {result.ncrp_draft.complaint_narrative}
-        </pre>
-
-        <p className="text-xs text-slate-400">{result.ncrp_draft.rbi_zero_liability_note}</p>
-      </div>
+      )}
     </section>
   )
 }

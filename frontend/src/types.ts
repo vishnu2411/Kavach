@@ -96,6 +96,48 @@ export interface OfficialAlternative {
   helpline: string
 }
 
+export type IncidentLossStatus = 'UNKNOWN' | 'ATTEMPT_ONLY' | 'MONEY_LOST_OR_OTP_SHARED'
+
+export interface BankFreezeContact {
+  bank_name: string
+  toll_free: string
+  freeze_steps: string
+  official_portal: string
+}
+
+export interface ChakshuPacket {
+  portal_name: string
+  portal_url: string
+  communication_medium: string
+  suspect_numbers: string[]
+  suspect_urls: string[]
+  suspect_upi_ids: string[]
+  screenshot_reminder: string
+  incident_summary: string
+  show_tafcop: boolean
+  tafcop_note: string
+}
+
+export interface GoldenHourPacket {
+  helpline_number: string
+  ncrp_portal_url: string
+  ncrp_category: string
+  ncrp_sub_category: string
+  rbi_5_day_rule_headline: string
+  rbi_5_day_checklist: string[]
+  containment_steps: string[]
+  bank_contacts: BankFreezeContact[]
+  copyable_ncrp_packet: string
+}
+
+export interface IncidentKit {
+  loss_status: IncidentLossStatus
+  primary_route: 'CHAKSHU_SAATHI' | 'GOLDEN_HOUR_1930'
+  matched_pattern_id: string
+  chakshu: ChakshuPacket
+  golden_hour: GoldenHourPacket
+}
+
 export interface KavachVerdict {
   verdict: VerdictType
   confidence: number
@@ -109,6 +151,7 @@ export interface KavachVerdict {
   matched_patterns: MatchedPattern[]
   proactive_response: RbiProactiveResponse
   official_alternative?: OfficialAlternative | null
+  incident_kit?: IncidentKit | null
   ncrp_draft: Ncrp1930Draft
   pipeline_mode: 'live_agent' | 'fallback_rules'
 }
